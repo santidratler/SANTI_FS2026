@@ -17,6 +17,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.45 B612,system-ui,sans-serif;overflow:hidden}
 [hidden]{display:none!important}
+body.pc12 #panel [data-g=apu],body.pc12 #panel [data-g=e2],body.pc12 #panel [data-g=e3],body.pc12 #panel [data-g=mode]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -150,8 +151,7 @@ kbd{font:10px "B612 Mono";color:var(--cy);float:right;margin-top:2px}
 <div id="end" class="ov" hidden><div class="card" style="max-width:520px"><h2 id="endT">Choque</h2><p id="endP"></p><div class="row"><button class="btn" id="retry">Reintentar (N)</button><button class="btn alt" id="tomenu">Menú (Esc)</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== núcleo: utilidades, mundo, terreno, base de datos de navegación ===== */
 const D2R=Math.PI/180,R2D=180/Math.PI,KT=1.943844,FT=3.28084,G=9.81,NM=1852;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
@@ -227,10 +227,8 @@ function buildNavDB(){
   const dx=e.tx+e.ax*(e.r.len+8*NM),dz=e.tz+e.az*(e.r.len+8*NM);NAVDB.push({id:name(),x:dx,z:dz,type:'dep',end:e})}
 }
 const navFind=id=>NAVDB.find(w=>w.id===id);
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== modelo 3D del A320 (procedural) ===== */
 const V3=THREE.Vector3;
 /* tipos de avión: el A330 se construye estirando y escalando el A320 */
@@ -238,7 +236,7 @@ function mkZ(st){if(!st)return z=>z;const f=(5+st/2)/5;return z=>z<-11.8?z-st/2:
 const TYPES={
  a320:{key:'a320',name:'A320',k:1,st:0,spanK:1,hsK:1,sweep:0,bogie:false,gearX:3.55,mass:64000,area:122.6,tmax:236000,extraDoors:[]},
  a330:{key:'a330',name:'A330',k:1.38,st:4.6,spanK:1.22,hsK:1.12,sweep:.09,bogie:true,gearX:3.95,mass:180000,area:361.6,tmax:600000,extraDoors:[[-8.4,-7.6],[6.6,7.4]]},
- pc12:{key:'pc12',name:'PC-12',k:.378,st:0,spanK:1,hsK:1,sweep:0,bogie:false,gearX:2.25,mass:4300,area:25.8,tmax:15500,extraDoors:[],prop:true,single:true,vmo:236,vfe:[999,165,150,130,119],flapN:['0','15','22','30','40'],fuel:900,gh:1.55,eye:[-.36,.42,-3.42],remoteOnly:true},
+ pc12:{key:'pc12',name:'PC-12',k:.378,st:0,spanK:1,hsK:1,sweep:0,bogie:false,gearX:2.25,mass:4300,area:25.8,tmax:15500,extraDoors:[],prop:true,single:true,vmo:236,vfe:[999,165,150,130,119],flapN:['0','15','22','30','40'],fuel:900,gh:1.55,eye:[-.36,.72,-3.42],remoteOnly:true},
  md11:{key:'md11',name:'MD-11',k:1.5,st:3.6,spanK:1.03,hsK:1.12,sweep:.2,bogie:true,gearX:3.75,mass:195000,area:338.9,tmax:780000,extraDoors:[[-8.4,-7.6],[6.6,7.4]],tri:true,centerGear:true}};
 for(const t of Object.values(TYPES)){t.Z=mkZ(t.st);t.L=37.6+t.st;t.GH=t.gh||3.62*t.k}
 function foil(x,t,cam){x=clamp(x,0,1);const yt=5*t*(0.2969*Math.sqrt(x)-0.126*x-0.3516*x*x+0.2843*x*x*x-0.1036*x*x*x*x),p=.42,m=cam||0;
@@ -464,7 +462,7 @@ function animA320(root,A,dt,t){
  P.wheels.forEach(w=>{w.rotation.x+=A.wheelSpd*dt/.5});P.bogies.forEach(b=>{b.rotation.x+=((A.tilt||0)*.42-b.rotation.x)*Math.min(1,dt*3)});
  P.fans.forEach(f=>f.rotation.z+=A.n1*dt*45);
  P.rev.forEach(d=>{d.visible=A.rev>.02;d.rotation.x=-A.rev*.6});
- for(const k in P.doors){const d=P.doors[k],o=A.doors[k]||0;if(d.userData.hinge==='fwd')d.rotation.y=d.userData.side*o*1.6;else if(d.userData.hinge==='stair')d.rotation.z=o*2.2;else d.rotation.z=d.userData.side*o*1.4;d.userData.hole.visible=o>.02}
+ for(const k in P.doors){const d=P.doors[k],o=A.doors[k]||0;if(d.userData.hinge==='fwd')d.rotation.y=d.userData.side*o*1.6;else if(d.userData.hinge==='stair'){d.rotation.z=o*2.2;for(const c of d.children)if(c.userData.stp)c.visible=o>.02}else d.rotation.z=d.userData.side*o*1.4;d.userData.hole.visible=o>.02}
  // luces
  const L=P.lights,lt=A.lights,night=A.night;
  const vis=(sp,on,day)=>{sp.visible=on;if(on){const k=night?1:day;sp.material.opacity=k;sp.scale.setScalar(sp.userData.size*(night?1:.6))}};
@@ -474,16 +472,21 @@ function animA320(root,A,dt,t){
  L.land.forEach(s=>vis(s,lt.land&&g>.9,.7));vis(L.taxi,lt.taxi&&g>.9,.6);L.wing.forEach(s=>vis(s,lt.wing,.2));vis(L.logo,lt.logo&&night,1);
  P.mats.fus.emissive.setHex(night&&lt.cabin&&P.mats.fus.emissiveMap?0xffffff:0x000000);P.mats.tail.emissive.setHex(night&&lt.logo?0x333333:0)}
 const ipA=(t,v)=>{const i=Math.min(t.length-2,Math.floor(v)),f=v-i;return t[i]+(t[i+1]-t[i])*f};
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== Pilatus PC-12: modelo 3D (en metros reales) ===== */
 const PC={k:.378};
 // perfil del fuselaje: z (adelante negativo) -> techo, piso, semiancho
-const PCF=[[-6.72,.4,-.48,.46],[-6.3,.47,-.6,.58],[-5.6,.55,-.71,.67],[-4.9,.62,-.78,.72],[-4.3,.7,-.82,.76],[-3.7,.77,-.84,.79],[-3.0,.82,-.84,.8],[-2.4,.84,-.84,.8],[1.9,.84,-.84,.8],[3.2,.84,-.62,.7],[4.6,.82,-.25,.55],[5.9,.8,.12,.38],[6.9,.76,.36,.24],[7.25,.72,.46,.16]];
+const PCF=[[-6.72,.4,-.48,.46],[-6.3,.47,-.6,.58],[-5.6,.55,-.71,.67],[-4.9,.62,-.78,.72],[-4.35,.63,-.83,.77],[-3.35,1.05,-.84,.8],[-3.0,1.07,-.84,.8],[-2.5,1.07,-.84,.8],[1.9,1.07,-.84,.8],[3.2,1.05,-.62,.7],[4.6,.97,-.25,.55],[5.9,.87,.12,.38],[6.9,.78,.36,.24],[7.25,.72,.46,.16]];
 function pcSect(z){let i=0;while(i<PCF.length-2&&PCF[i+1][0]<z)i++;const a=PCF[i],b=PCF[i+1],t=smooth(clamp((z-a[0])/(b[0]-a[0]),0,1));return{top:lerp(a[1],b[1],t),bot:lerp(a[2],b[2],t),w:lerp(a[3],b[3],t)}}
 function pcPt(z,th,k=1){const S=pcSect(z),c=(S.top+S.bot)/2,up=(S.top-S.bot)/2,co=Math.cos(th);return[S.w*k*Math.sin(th),c+up*k*co,z]}
+// panel curvo con esquinas redondeadas que sigue el fuselaje (lado izquierdo), relativo a un pivote
+function pcDoorGeo(z0,z1,y0,y1,k,piv,r=.12){const nu=10,nv=14,pos=[],idx=[],zc=(z0+z1)/2,yc=(y0+y1)/2,hw=(z1-z0)/2,hh=(y1-y0)/2;
+ for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){let z=z0+(z1-z0)*i/nu,y=y0+(y1-y0)*j/nv;const dz=z-zc,dy=y-yc;
+  if(Math.abs(dz)>hw-r&&Math.abs(dy)>hh-r){const cz=zc+Math.sign(dz)*(hw-r),cy=yc+Math.sign(dy)*(hh-r),vz=z-cz,vy=y-cy,L=Math.hypot(vz,vy);if(L>r){z=cz+vz/L*r;y=cy+vy/L*r}}
+  const q=pcPt(z,pcTh(z,y,-1),k);pos.push(q[0]-piv.x,q[1]-piv.y,q[2]-piv.z)}
+ for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*(nv+1)+j,b=a+1,c=a+nv+1,d=c+1;idx.push(a,c,b,b,c,d)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
 const PCZ0=-6.72,PCZ1=7.25,PCL=PCZ1-PCZ0;
 function pcFusGeo(z0,z1,k=1,seg=40,inner=false){const zs=[];for(let z=z0;z<z1;z+=z<-3.7||z>1.8?.12:.5)zs.push(z);zs.push(z1);const pos=[],uv=[],idx=[],R=seg+1;
  zs.forEach(z=>{for(let j=0;j<=seg;j++){const th=j/seg*Math.PI*2,p=pcPt(z,th,k);pos.push(...p);uv.push((z-PCZ0)/PCL,1-j/seg)}});
@@ -501,14 +504,14 @@ function paintPC12(liv){const W=2048,H=512,c=document.createElement('canvas');c.
   g.fillStyle=liv.acc;g.beginPath();for(let z=-5;z<=6.6;z+=.05)g.lineTo(pz(z),pyS(z,-.2+Math.max(0,z-1)*.055,s));for(let z=6.6;z>=-5;z-=.05)g.lineTo(pz(z),pyS(z,-.25+Math.max(0,z-1)*.058,s));g.fill();
   // ventanas de pasajeros (rectángulos redondeados) y de cabina
   for(const z of PC_WIN){const a=pyS(z,.52,s),b=pyS(z,.12,s),x=pz(z-.17),w=pz(z+.17)-x;g.fillStyle='#9aa3ad';rr2(g,x-3,Math.min(a,b)-3,w+6,Math.abs(b-a)+6,10);g.fill();g.fillStyle='#17202b';rr2(g,x,Math.min(a,b),w,Math.abs(b-a),9);g.fill();mg.fillStyle='#000';rr2(mg,x,Math.min(a,b),w,Math.abs(b-a),9);mg.fill()}
-  for(const[z0,z1,y0,y1]of[[-4.62,-4.12,.2,.56],[-4.02,-3.45,.18,.64]]){g.fillStyle='#17202b';mg.fillStyle='#000';for(const G of[g,mg]){G.beginPath();G.moveTo(pz(z0),pyS(z0,y1-.08,s));G.lineTo(pz(z1),pyS(z1,y1,s));G.lineTo(pz(z1),pyS(z1,y0,s));G.lineTo(pz(z0),pyS(z0,y0+.06,s));G.closePath();G.fill()}}
+  {const R=th=>s>0?py(th):H-py(th);g.fillStyle='#17202b';mg.fillStyle='#000';for(const G of[g,mg]){G.beginPath();G.moveTo(pz(-3.5),R(.44));G.lineTo(pz(-3.05),R(.42));G.lineTo(pz(-3.05),R(.76));G.lineTo(pz(-3.66),R(.76));G.closePath();G.fill()}}
   // puertas
   g.strokeStyle='#8d96a0';g.lineWidth=3;const dz=(z0,z1,y0,y1)=>{const a=pyS((z0+z1)/2,y1,s),b=pyS((z0+z1)/2,y0,s);rr2(g,pz(z0),Math.min(a,b),pz(z1)-pz(z0),Math.abs(b-a),8);g.stroke()};
-  if(s<0){dz(-3.5,-2.95,-.45,.7);dz(1.95,3.15,-.48,.75)}}
- // parabrisas
- for(const G of[g,mg]){G.fillStyle=G===g?'#121a24':'#000';for(const s of[1,-1]){G.beginPath();G.moveTo(pz(-4.85),pyS(-4.85,.56,s));G.lineTo(pz(-4.15),pyS(-4.15,.66,s));G.lineTo(pz(-4.15),pyS(-4.15,.54,s));G.lineTo(pz(-4.75),pyS(-4.75,.42,s));G.closePath();G.fill()}
-  G.fillRect(pz(-4.85),0,pz(-4.15)-pz(-4.85),py(.6));G.fillRect(pz(-4.85),H-py(.6),pz(-4.15)-pz(-4.85),py(.6))}
- g.fillStyle='#1c2430';g.font='bold 30px B612, Arial';g.textAlign='center';g.save();g.translate(pz(4.2),pyS(4.2,.2,-1));g.scale(-1,1);g.fillText(liv.reg.replace('LV-','LV-P'),0,0);g.restore();g.fillText(liv.reg.replace('LV-','LV-P'),pz(4.2),pyS(4.2,.2,1));
+  if(s<0){dz(-2.82,-2.27,-.45,.85);dz(1.95,3.15,-.48,.95)}}
+ // parabrisas (dos paños con poste central, envolvente hacia los costados)
+ for(const G of[g,mg]){G.fillStyle=G===g?'#121a24':'#000';for(const s of[1,-1]){const R=th=>s>0?py(th):H-py(th);
+  G.beginPath();G.moveTo(pz(-4.33),R(.035));G.lineTo(pz(-3.86),R(.035));G.lineTo(pz(-3.74),R(.5));G.lineTo(pz(-3.98),R(.64));G.lineTo(pz(-4.32),R(.55));G.closePath();G.fill()}}
+g.fillStyle='#1c2430';g.font='bold 30px B612, Arial';g.textAlign='center';g.save();g.translate(pz(4.2),pyS(4.2,.2,1));g.scale(-1,1);g.fillText(liv.reg.replace('LV-','LV-P'),0,0);g.restore();g.fillText(liv.reg.replace('LV-','LV-P'),pz(4.2),pyS(4.2,.2,-1));
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;const mt=new THREE.CanvasTexture(m);return{map:t,mask:mt}}
 
 function buildPC12(livKey='iara',hi=true){
@@ -547,7 +550,7 @@ function buildPC12(livKey='iara',hi=true){
   const ll=lightSprite(0xfff3d6,1.1);ll.position.set(s*3.2,-.55,-1.4);pg.add(ll);(P.lights.land=P.lights.land||[]).push(ll);
   const wl2=lightSprite(0xfff3d6,.5);wl2.position.set(s*.75,.3,-2.2);pg.add(wl2);(P.lights.wing=P.lights.wing||[]).push(wl2)}
  // carenado ala-fuselaje
- const fr=add(new THREE.SphereGeometry(1,20,12),M.white);fr.scale.set(.86,.36,2.1);fr.position.set(0,-.74,-.2);
+ const fr=add(new THREE.SphereGeometry(1,20,12),M.white);fr.scale.set(.84,.3,2.1);fr.position.set(0,-.82,-.2);
  // deriva y timón
  const VF=y=>{const f=(y-.55)/(2.9-.55);return{le:[0,y,lerp(3.75,5.45,f)],cd:[0,0,1],td:[1,0,0],ch:lerp(2.7,1.55,f),t:.12}};
  add(loft([VF(.55),VF(2.95)],0,.68,{n:hi?12:8}),M.tail);P.rud=mov(VF,.7,2.85,.68,1,.68,M.tailC,null);
@@ -566,12 +569,12 @@ function buildPC12(livKey='iara',hi=true){
  const nw=new THREE.Group();nw.position.y=-.7;ng.add(nw);const nt=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.16,16),M.rubber);nt.rotation.z=Math.PI/2;nw.add(nt);P.wheels.push(nw);
  const tl=lightSprite(0xfff3d6,.7);tl.position.set(0,-.2,-.15);ng.add(tl);P.lights.taxi=tl;
  // puerta de la cabina de mando y puerta escalera (atrás a la izquierda)
- const hole=(z0,z1,y0,y1)=>{const geo=new THREE.PlaneGeometry(z1-z0,y1-y0);geo.rotateY(-Math.PI/2);const h=new THREE.Mesh(geo,PH(0x20262d,5,{side:THREE.DoubleSide}));h.position.set(-pcSect((z0+z1)/2).w-.005,(y0+y1)/2,(z0+z1)/2);pg.add(h);h.visible=false;return h};
- {const dg=new THREE.Group();const w=pcSect(-3.2).w;dg.position.set(-w-.01,0,-3.5);pg.add(dg);const pnl=new THREE.Mesh(new THREE.BoxGeometry(.04,1.12,.55),M.white);pnl.position.set(0,.12,.27);dg.add(pnl);dg.userData={hole:hole(-3.5,-2.95,-.45,.7),hinge:'fwd',side:-1};P.doors.L1=dg}
- {const dg=new THREE.Group(),w=pcSect(2.55).w;dg.position.set(-w-.02,-.46,2.55);pg.add(dg);const pnl=new THREE.Mesh(new THREE.BoxGeometry(.04,1.18,1.18),M.white);pnl.position.set(0,.59,0);dg.add(pnl);
-  const stp=PH(0x3a3f45,20);for(let i=0;i<4;i++){const s=new THREE.Mesh(new THREE.BoxGeometry(.2,.03,.95),stp);s.position.set(.12,.2+i*.27,0);dg.add(s)}
+ const hole=(z0,z1,y0,y1)=>{const h=new THREE.Mesh(pcDoorGeo(z0,z1,y0,y1,1.004,new V3()),PH(0x20262d,5,{side:THREE.DoubleSide}));pg.add(h);h.visible=false;return h};
+ {const dg=new THREE.Group();const piv=new V3(...pcPt(-2.82,pcTh(-2.82,.2,-1),1.012));dg.position.copy(piv);pg.add(dg);const pnl=new THREE.Mesh(pcDoorGeo(-2.82,-2.27,-.45,.85,1.012,piv),PH(0xf4f6f8,60,{side:THREE.DoubleSide}));dg.add(pnl);{const hq=pcPt(-2.4,pcTh(-2.4,.2,-1),1.03);const hd=new THREE.Mesh(new THREE.BoxGeometry(.03,.02,.12),M.metal);hd.position.set(hq[0]-piv.x,hq[1]-piv.y,hq[2]-piv.z);dg.add(hd)}dg.userData={hole:hole(-2.82,-2.27,-.45,.85),hinge:'fwd',side:-1};P.doors.L1=dg}
+ {const dg=new THREE.Group(),w=pcSect(2.55).w;dg.position.set(-w-.02,-.46,2.55);pg.add(dg);const pnl=new THREE.Mesh(pcDoorGeo(1.95,3.15,-.46,.92,1.012,dg.position),PH(0xf4f6f8,60,{side:THREE.DoubleSide}));dg.add(pnl);
+  const stp=PH(0x3a3f45,20);for(let i=0;i<4;i++){const s=new THREE.Mesh(new THREE.BoxGeometry(.2,.03,.95),stp);s.position.set(.12,.22+i*.31,0);dg.add(s)}
   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,1.2,6),M.metal);rail.position.set(.06,.6,.5);dg.add(rail);const rail2=rail.clone();rail2.position.z=-.5;dg.add(rail2);
-  dg.userData={hole:hole(1.95,3.15,-.46,.72),hinge:'stair',side:-1};P.doors.L2=dg;T.stairBase=new V3(-w-1.15,-1.5,2.55)}
+  {const np=new V3(...pcPt(2.55,pcTh(2.55,-.44,-1),1.012)),dd=dg.position.clone().sub(np);dg.position.copy(np);for(const ch of dg.children){if(ch===pnl){ch.geometry.translate(dd.x,dd.y,dd.z)}else ch.position.add(dd)}}for(const ch of dg.children)if(ch!==pnl)ch.userData.stp=1;dg.userData={hole:hole(1.95,3.15,-.46,.92),hinge:'stair',side:-1};P.doors.L2=dg;T.stairBase=new V3(-w-1.15,-1.5,2.55)}
  // luces de cola, baliza y logo
  const navT=lightSprite(0xffffff,.6);navT.position.set(0,.75,7.3);pg.add(navT);P.lights.navT=navT;const stT=lightSprite(0xffffff,1.2);stT.position.set(0,2.95,6.3);pg.add(stT);P.lights.strobe.push(stT);
  P.lights.beacon=[lightSprite(0xff2020,.9),lightSprite(0xff2020,.9)];P.lights.beacon[0].position.set(0,3.0,5.9);P.lights.beacon[1].position.set(0,-.86,-.5);P.lights.beacon.forEach(b=>pg.add(b));
@@ -586,41 +589,43 @@ function buildCockpitPC12(plane,T){
  const ck={g,du:{},clk:[],levers:{},sticks:[],lights:{},T};
  const box=(w,h,l,m,par,x=0,y=0,z=0)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);b.position.set(x,y,z);par.add(b);return b};
  // casco interior con ventanas recortadas
- const mask=plane.userData.pcTex.mask;g.add(new THREE.Mesh(pcFusGeo(-4.95,-1.6,.97,48,true),PH(0x4a4f56,{alphaMap:mask,alphaTest:.5,side:THREE.DoubleSide})));
+ const mask=plane.userData.pcTex.mask;const shellM=g.add(new THREE.Mesh(pcFusGeo(-4.37,-1.6,.97,48,true),PH(0x4a4f56,{alphaMap:mask,alphaTest:.5,side:THREE.DoubleSide})));
+ {const pts=[];for(let j=0;j<=48;j++){const q=pcPt(-4.345,j/48*Math.PI*2,1);pts.push(new THREE.Vector2(q[0],q[1]))}const nc=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)),new THREE.MeshBasicMaterial({color:0xd4d8dd,side:THREE.DoubleSide}));nc.position.z=-4.345;nc.userData.noShift=1;g.add(nc)}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(1.5,3.2),PH(0x23262c));fl.rotation.x=-Math.PI/2;fl.position.set(0,-.6,-3.2);g.add(fl);
  // panel principal con capucha (glareshield)
- const pan=new THREE.Group();pan.position.set(0,.06,-4.2);pan.rotation.x=-.18;g.add(pan);box(1.26,.46,.06,mPanel,pan,0,0,-.03);
+ const pan=new THREE.Group();pan.position.set(0,-.06,-4.2);pan.rotation.x=-.18;pan.scale.x=.9;g.add(pan);box(1.26,.46,.06,mPanel,pan,0,0,-.03);
  const du=(k,x,y,sz,res=512)=>{const c=canvasTex(res,res);const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:c.t}));m.position.set(x,y,.024);pan.add(m);ck.du[k]=Object.assign(c,{mesh:m});return m};
  for(const x of[-.405,0,.405])box(.4,.23,.03,mBlack,pan,x,.07,.005);
  du('pfd1',-.5,.07,.19);du('nd1',-.31,.07,.19);du('ewd',-.095,.07,.19);du('sd',.095,.07,.19);du('nd2',.31,.07,.19);du('pfd2',.5,.07,.19);
  du('isis',-.52,-.13,.075,256);du('clock',.52,-.14,.06,128);du('gearind',.2,-.14,.065,128);
  const gl=new THREE.Group();gl.position.set(.3,-.15,.03);pan.add(gl);box(.012,.1,.012,mMetal,gl,0,-.05,0);const gh=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.03,16),PH(0xe8e8e8));gh.rotation.z=Math.PI/2;gh.position.y=-.1;gl.add(gh);ck.levers.gear=gl;ck.clk.push({mesh:gh,act:'gear'});
- const cap=box(1.24,.05,.3,mDark,g,0,.32,-4.28);cap.rotation.x=.1;
- const fcu=canvasTex(1024,96);const fm=new THREE.Mesh(new THREE.PlaneGeometry(.55,.052),new THREE.MeshBasicMaterial({map:fcu.t}));fm.position.set(0,.3,-4.12);fm.rotation.x=-.25;g.add(fm);ck.du.fcu=Object.assign(fcu,{mesh:fm});
- for(const s of[-1,1]){const mw=box(.04,.025,.01,PH(0x400000,{emissive:0}),g,s*.38,.31,-4.13),mc=box(.04,.025,.01,PH(0x403000,{emissive:0}),g,s*.38,.28,-4.13);(ck.lights.mw=ck.lights.mw||[]).push(mw);(ck.lights.mc=ck.lights.mc||[]).push(mc);ck.clk.push({mesh:mw,act:'master'},{mesh:mc,act:'master'})}
+ const cap=box(1.1,.05,.3,mDark,g,0,.2,-4.28);cap.rotation.x=.1;
+ const fcu=canvasTex(1024,96);const fm=new THREE.Mesh(new THREE.PlaneGeometry(.55,.052),new THREE.MeshBasicMaterial({map:fcu.t}));fm.position.set(0,.18,-4.12);fm.rotation.x=-.25;g.add(fm);ck.du.fcu=Object.assign(fcu,{mesh:fm});
+ for(const s of[-1,1]){const mw=box(.04,.025,.01,PH(0x400000,{emissive:0}),g,s*.34,.19,-4.13),mc=box(.04,.025,.01,PH(0x403000,{emissive:0}),g,s*.34,.16,-4.13);(ck.lights.mw=ck.lights.mw||[]).push(mw);(ck.lights.mc=ck.lights.mc||[]).push(mc);ck.clk.push({mesh:mw,act:'master'},{mesh:mc,act:'master'})}
  // consola central con pantallas táctiles y palancas
- const con=new THREE.Group();con.position.set(0,-.25,-3.85);g.add(con);box(.36,.5,.75,mPanel,con,0,-.1,0);
- for(const s of[-1,1]){const c=canvasTex(512,816),m=new THREE.Mesh(new THREE.PlaneGeometry(.11,.17),new THREE.MeshBasicMaterial({map:c.t}));m.position.set(s*.075,.24,-.22);m.rotation.x=-.55;con.add(m);ck.du['mcdu'+(s<0?1:2)]=Object.assign(c,{mesh:m});ck.clk.push({mesh:m,act:'mcdu'})}
- const lv=new THREE.Group();lv.position.set(-.06,.16,.05);con.add(lv);box(.018,.16,.018,mMetal,lv,0,.08,0);box(.06,.04,.05,mGrip,lv,0,.17,0);ck.levers.thr=[lv];
- const cl=new THREE.Group();cl.position.set(.04,.16,.05);con.add(cl);box(.014,.12,.014,mMetal,cl,0,.06,0);box(.03,.03,.03,PH(0xb0241c),cl,0,.13,0);ck.levers.eng=[cl];ck.clk.push({mesh:cl.children[1],act:'m1'});
- const flp=new THREE.Group();flp.position.set(.12,.16,.08);con.add(flp);box(.012,.1,.012,mMetal,flp,0,.05,0);const fh=box(.05,.02,.03,PH(0xe8e8e8),flp,0,.11,0);ck.levers.flap=flp;ck.clk.push({mesh:fh,act:'flap'});
+ const con=new THREE.Group();con.position.set(0,-.25,-3.85);g.add(con);box(.36,.4,.55,mPanel,con,0,-.15,.1);
+ for(const s of[-1,1]){const c=canvasTex(512,816),m=new THREE.Mesh(new THREE.PlaneGeometry(.11,.17),new THREE.MeshBasicMaterial({map:c.t}));m.scale.setScalar(.82);m.position.set(s*.065,-.135,.03);pan.add(m);box(.105,.155,.01,mDark,pan,s*.065,-.135,.022);ck.du['mcdu'+(s<0?1:2)]=Object.assign(c,{mesh:m});ck.clk.push({mesh:m,act:'mcdu'})}
+ const lv=new THREE.Group();lv.position.set(-.06,.06,.1);con.add(lv);box(.018,.16,.018,mMetal,lv,0,.08,0);box(.06,.04,.05,mGrip,lv,0,.17,0);ck.levers.thr=[lv];
+ const cl=new THREE.Group();cl.position.set(.04,.06,.1);con.add(cl);box(.014,.12,.014,mMetal,cl,0,.06,0);box(.03,.03,.03,PH(0xb0241c),cl,0,.13,0);ck.levers.eng=[cl];ck.clk.push({mesh:cl.children[1],act:'m1'});
+ const flp=new THREE.Group();flp.position.set(.12,.06,.13);con.add(flp);box(.012,.1,.012,mMetal,flp,0,.05,0);const fh=box(.05,.02,.03,PH(0xe8e8e8),flp,0,.11,0);ck.levers.flap=flp;ck.clk.push({mesh:fh,act:'flap'});
  const sbk=new THREE.Group();con.add(sbk);ck.levers.sbk=sbk;const md=new THREE.Group();con.add(md);ck.levers.mode=md;
- const pb=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.02,14),PH(0x2b3036));pb.position.set(-.12,.16,.25);con.add(pb);box(.06,.014,.02,PH(0xd0d0d0),pb,0,.012,0);ck.levers.pbrk=pb;ck.clk.push({mesh:pb,act:'pbrk'});
+ const pb=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.02,14),PH(0x2b3036));pb.position.set(-.12,.06,.3);con.add(pb);box(.06,.014,.02,PH(0xd0d0d0),pb,0,.012,0);ck.levers.pbrk=pb;ck.clk.push({mesh:pb,act:'pbrk'});
  // cuernos de mando (yokes) blancos y negros
- for(const s of[-1,1]){const st=new THREE.Group();st.position.set(s*.36,-.13,-4.12);g.add(st);box(.05,.05,.24,mDark,st,0,0,.1);const wh=new THREE.Group();wh.position.set(0,0,.24);st.add(wh);st.userData.wheel=wh;
-  const body=box(.1,.08,.07,mWhite,wh,0,0,0);for(const a of[-1,1]){const h=box(.04,.15,.045,mGrip,wh,a*.12,.03,.01);h.rotation.z=a*.25;box(.09,.04,.05,mWhite,wh,a*.07,-.01,0)}box(.04,.015,.01,PH(0x2b6cff,{emissive:0x0a1a40}),wh,0,.02,.04);ck.sticks.push(st)}
+ for(const s of[-1,1]){const st=new THREE.Group();st.position.set(s*.36,-.2,-4.12);g.add(st);box(.05,.05,.24,mDark,st,0,0,.1);const wh=new THREE.Group();wh.position.set(0,0,.24);st.add(wh);st.userData.wheel=wh;
+  const body=box(.1,.08,.07,mWhite,wh,0,0,0);for(const a of[-1,1]){const h=box(.04,.15,.045,mGrip,wh,a*.12,.03,.01);h.rotation.z=a*.25;box(.09,.04,.05,mWhite,wh,a*.07,-.01,0)}box(.04,.015,.01,PH(0x2b6cff,{emissive:0x0a1a40}),wh,0,.02,.04);ck.sticks.push(st)}ck.wheelSign=-1;
  // asientos
  for(const s of[-1,1]){const se=new THREE.Group();se.position.set(s*.36,-.6,-3.18);g.add(se);box(.42,.1,.44,mLeather,se,0,.3,0);const bk=box(.42,.7,.1,mLeather,se,0,.72,.24);bk.rotation.x=-.14;box(.24,.16,.08,mLeather,se,0,1.12,.3);for(const a of[-1,1])box(.05,.04,.3,mSeat,se,a*.23,.5,.05)}
  // overhead pequeño (clickeable)
- const ov=canvasTex(1024,1024);ck.du.ovh=Object.assign(ov,{mesh:null});const om=new THREE.Mesh(new THREE.PlaneGeometry(.5,.36),new THREE.MeshBasicMaterial({map:ov.t,color:0xc8c8c8}));om.scale.set(.85,.85,1);om.position.set(0,.64,-3.5);om.rotation.x=Math.PI/2-.45;g.add(om);ck.du.ovh.mesh=om;ck.clk.push({mesh:om,act:'ovh'});
+ const ov=canvasTex(1024,1024);ck.du.ovh=Object.assign(ov,{mesh:null});const om=new THREE.Mesh(new THREE.PlaneGeometry(.5,.36),new THREE.MeshBasicMaterial({map:ov.t,color:0xc8c8c8}));om.scale.set(.85,.85,1);om.position.set(0,.64,-3.42);om.scale.set(.5,.5,1);om.rotation.x=Math.PI/2-.45;g.add(om);ck.du.ovh.mesh=om;ck.clk.push({mesh:om,act:'ovh'});
  // copiloto IA
  {const cp=new THREE.Group();g.add(cp);cp.visible=false;ck.crew=cp;const shirt=PH(0xf3f5f7,{shininess:8}),pants=PH(0x1d2b4a,{shininess:4}),skin=PH(0xd9a782,{shininess:6}),capM=PH(0x14203a,{shininess:20});
   const limb=(a,b,r,m)=>{const A=new V3(...a),B=new V3(...b),L=A.distanceTo(B),c=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.9,L,10),m);c.position.copy(A).add(B).multiplyScalar(.5);c.quaternion.setFromUnitVectors(new V3(0,1,0),B.clone().sub(A).normalize());cp.add(c);return c};
   const ball=(p,r,m)=>{const b=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),m);b.position.set(...p);cp.add(b);return b};
   const X=.36,z0=-3.22;limb([X,-.18,z0],[X,.26,z0],.15,shirt);ball([X,.26,z0],.15,shirt);limb([X,.3,z0],[X,.45,z0-.02],.05,skin);ball([X,.53,z0-.02],.1,skin);ball([X,.57,z0-.03],.105,capM).scale.set(1,.45,1);box(.15,.02,.08,capM,cp,X,.555,z0-.12);
   for(const sd of[-1,1]){const hx=X+sd*.08;limb([hx,-.2,z0],[hx,-.16,z0-.4],.065,pants);limb([hx,-.16,z0-.4],[hx,-.58,z0-.5],.055,pants)}
-  for(const sd of[-1,1]){const S=[X+sd*.17,.23,z0-.02],H=[X+sd*.12,-.03,-3.87],E=[(S[0]+H[0])/2+sd*.05,.05,(S[2]+H[2])/2+.05];limb(S,E,.05,shirt);limb(E,H,.04,shirt);ball(H,.045,skin)}}
+  for(const sd of[-1,1]){const S=[X+sd*.17,.23,z0-.02],H=[X+sd*.12,-.1,-3.87],E=[(S[0]+H[0])/2+sd*.05,.05,(S[2]+H[2])/2+.05];limb(S,E,.05,shirt);limb(E,H,.04,shirt);ball(H,.045,skin)}}
  const il=new THREE.PointLight(0xffe6c4,.15,3,1.5);il.position.set(0,.6,-3.4);g.add(il);ck.lights.dome=il;
+ for(const ch of g.children)if(!ch.userData.noShift&&(ch.geometry===undefined||ch.material.alphaMap!==mask))ch.position.y+=.3;
  CK=ck;return ck}
 
 /* ===== cabina de pasajeros del PC-12 (8 asientos ejecutivos) ===== */
@@ -642,10 +647,8 @@ function drawGTC(g,right){const W=512,H=816;g.fillStyle='#0b0d10';g.fillRect(0,0
  const tiles=right?[['FPL','#2b6cff'],['PROC','#2b6cff'],['NRST','#2b6cff'],['MAP','#14a37f'],['WX','#14a37f'],['TRAFFIC','#14a37f'],['FUEL','#c98a1b'],['CHKLIST','#c98a1b'],['UTIL','#6b7280']]:[['SPEED BUGS','#2b6cff'],['TIMERS','#2b6cff'],['MINIMUMS','#2b6cff'],['ALT UNITS','#14a37f'],['XPDR '+((AP&&AP.ap1)?'ALT':'STBY'),'#14a37f'],['COM 118.10','#14a37f'],['NAV 110.30','#c98a1b'],['AUDIO','#c98a1b'],['DIRECT →','#6b7280']];
  tiles.forEach(([l,c],i)=>{const x=24+(i%3)*160,y=100+Math.floor(i/3)*180;g.fillStyle='#161b22';rr2(g,x,y,144,160,14);g.fill();g.strokeStyle=c;g.lineWidth=4;rr2(g,x,y,144,160,14);g.stroke();g.fillStyle=c;g.beginPath();g.arc(x+72,y+62,26,0,7);g.fill();txt(g,l,x+72,y+124,'#e6eaee',l.length>9?15:19,'center',true)});
  g.fillStyle='#1a1f26';g.fillRect(0,H-80,W,80);['◀','⌂','☰'].forEach((s,i)=>txt(g,s,90+i*166,H-40,'#cfd6de',34,'center',true))}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== mundo 3D: terreno, cielo, hora del día, aeropuertos, puertas y vehículos ===== */
 let renderer,scene,camera,sky,sun,hemi,water,stars,cityPts,cloudMat,minimap,bigmap;
 const papi=[],towers=[],aptPts=[],aptFlood=[],jetways=[],GATES=[],statics=[];
@@ -937,10 +940,8 @@ function makeVehicles(){
  for(const k of['stairs','bus1','bus2','bus3','van'])V[k].visible=false;
  return V}
 const VEH_SPOT={gpu:[3.2,-15.5,0],fuel:[8.8,-.5,0],cat:[5.6,-13.4,Math.PI/2],beltF:[5.2,-9.6,-Math.PI/2],beltA:[5.2,6.4,-Math.PI/2],bag:[10,9,0],tug:[0,-25,Math.PI],cones:[0,0,0]};
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== cabina de mando 3D (más realista, con texturas de paneles) ===== */
 let CK=null;
 function canvasTex(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.anisotropy=8;return{c,g:c.getContext('2d'),t}}
@@ -1082,7 +1083,7 @@ function updateCockpit(S,dt){
  L.gear.position.y=P.gearT?-.02:.06;L.eng.forEach((k,i)=>k.rotation.x=P.eng[i]>0?-.5:.5);L.mode.rotation.y=P.engMode==='IGN'?-.8:0;L.pbrk.rotation.y=P.pbrk?Math.PI/2:0;
  if(CK.crew)CK.crew.visible=typeof CREW!=='undefined'&&CREW.mode!=='off';
  if(L.tiller)L.tiller.rotation.z=P.onGround?-inp.rud*1.2:0;
- CK.sticks.forEach(st=>{if(st.userData.wheel){st.rotation.x=inp.pin*.18;st.userData.wheel.rotation.z=inp.rin*1.1}else{st.rotation.x=inp.pin*.3;st.rotation.z=-inp.rin*.3}});
+ CK.sticks.forEach(st=>{if(st.userData.wheel){st.rotation.x=inp.pin*.18;st.userData.wheel.rotation.z=inp.rin*1.1*(CK.wheelSign||1)}else{st.rotation.x=inp.pin*.3;st.rotation.z=-inp.rin*.3}});
  const pw=duOn(),mw=pw&&warnState.master==='r'&&performance.now()%600<380,mc=pw&&warnState.master==='a';
  CK.lights.mw.forEach(m=>m.material.emissive.setHex(mw?0xff2020:0));CK.lights.mc.forEach(m=>m.material.emissive.setHex(mc?0xffaa00:0));
  CK.lights.dome.intensity=!pw?.03:TOD==='night'?.55:TOD==='dusk'?.35:.15;
@@ -1101,10 +1102,8 @@ function cockpitAct(a,hit){
  else if(a==='flap')onKey({code:'KeyF',key:'f'});else if(a==='master')masterReset();else if(a==='gear')onKey({code:'KeyG',key:'g'});
  else if(a==='ovh'){if(hit&&hit.uv)overheadClick(hit.uv.x*1024,(1-hit.uv.y)*1024)}
  else if(a==='m1')engMaster(0);else if(a==='m2')engMaster(1);else if(a==='m3')engMaster(2);else if(a==='engmode')engModeToggle();else if(a==='pbrk')onKey({code:'Period',key:'.'})}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== aviónica: pantallas (PFD, ND, ECAM), FCU, MCDU, ruta y mapa ===== */
 const MONO='"B612 Mono",monospace';
 const GRN='#3ef07a',AMB='#ffb21e',CYA='#3fd8ff',MAG='#ff4fd8',RED='#ff3b3b',WHT='#ffffff',YEL='#ffd400';
@@ -1184,13 +1183,17 @@ function ewd(c,S){
  c.fillStyle='#05070a';rr(c,0,0,272,262,10);c.fill();
  if(ACT&&ACT.single){// PC-12: instrumentos del turbohélice (TRQ, ITT, NG, NP)
   const n=P.n1e[0]||0,on=P.eng[0]>0,run=P.eng[0]>=1,trq=run?Math.max(0,(n-.21)/.79)*44+(P.rev&&P.onGround?8:0):0,itt=on?Math.round(run?520+n*260:150+n*1400):20,ng=on?(run?62+n*42:n*300):0,np=run?Math.round(1050+n*650):Math.round(n*3000);
-  const arc=(x,y,r,v,mx,lab,val,un,red)=>{const a0=Math.PI*.75,a1=Math.PI*2.25;c.strokeStyle='#3a3f45';c.lineWidth=6;c.beginPath();c.arc(x,y,r,a0,a1);c.stroke();c.strokeStyle='#2bd65a';c.beginPath();c.arc(x,y,r,a0,a0+(a1-a0)*.82);c.stroke();c.strokeStyle='#ff2d2d';c.beginPath();c.arc(x,y,r,a0+(a1-a0)*red,a1);c.stroke();
-   const av=a0+(a1-a0)*clamp(v/mx,0,1);c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(av)*r,y+Math.sin(av)*r);c.stroke();txt(c,lab,x,y+r*.2+12,WHT,10,'center',true);txt(c,val,x,y+r*.2+26,on?GRN:AMB,13,'center',true);txt(c,un,x,y-10,CYA,8)};
-  arc(68,58,40,trq,50,'TRQ',trq.toFixed(1),'PSI',.88);arc(200,58,40,itt,1000,'ITT',itt,'°C',.85);
-  const bar=(x,lab,v,mx,val)=>{c.fillStyle='#1c2127';c.fillRect(x,140,18,80);c.fillStyle=GRN;const h=80*clamp(v/mx,0,1);c.fillRect(x,220-h,18,h);txt(c,lab,x+9,132,WHT,9,'center',true);txt(c,val,x+9,232,GRN,10,'center',true)};
-  bar(30,'NG',ng,105,ng.toFixed(0)+'%');bar(80,'NP',np,1800,np);bar(130,'FF',run?Math.round(60+n*n*190):0,300,run?Math.round(60+n*n*190):0);bar(180,'OIL',on?92:0,120,on?92:0);
-  txt(c,'FUEL',235,140,WHT,10,'center',true);txt(c,Math.round(P.fuel)+' KG',235,156,GRN,11,'center',true);txt(c,'FLAP',235,180,WHT,10,'center',true);txt(c,flapName(Math.round(P.flap)),235,196,GRN,12,'center',true);
-  if(P.rev&&P.onGround)txt(c,'BETA',68,118,GRN,11,'center',true);return}
+  // un solo motor: TRQ grande y el resto en barras horizontales (estilo Garmin)
+  txt(c,'ENGINE',136,12,WHT,10,'center',true);
+  {const x=72,y=82,r=50,a0=Math.PI*.75,a1=Math.PI*2.25,v=clamp(trq/50,0,1);c.lineWidth=8;c.strokeStyle='#3a3f45';c.beginPath();c.arc(x,y,r,a0,a1);c.stroke();c.strokeStyle='#2bd65a';c.beginPath();c.arc(x,y,r,a0,a0+(a1-a0)*.86);c.stroke();c.strokeStyle='#ff2d2d';c.beginPath();c.arc(x,y,r,a0+(a1-a0)*.88,a1);c.stroke();
+   const av=a0+(a1-a0)*v;c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(av)*(r-2),y+Math.sin(av)*(r-2));c.stroke();txt(c,'TRQ',x,y+18,WHT,10,'center',true);txt(c,trq.toFixed(1),x,y+34,on?GRN:AMB,15,'center',true);txt(c,'PSI',x,y-14,CYA,8)}
+  const hb=(y,lab,v,mx,val,red)=>{txt(c,lab,140,y,WHT,9,'left',true);txt(c,val,266,y,on?GRN:AMB,10,'right',true);c.fillStyle='#1c2127';c.fillRect(140,y+7,124,8);c.fillStyle=GRN;c.fillRect(140,y+7,124*clamp(v/mx,0,1),8);if(red){c.fillStyle='#ff2d2d';c.fillRect(140+124*red,y+7,2,8)}};
+  const ff=run?Math.round(60+n*n*190):0;
+  hb(30,'ITT °C',itt,1000,String(itt),.82);hb(60,'NG %',ng,105,ng.toFixed(1),.99);hb(90,'NP RPM',np,1800,String(np),.95);hb(120,'FF KG/H',ff,300,String(ff));
+  hb(150,'OIL PSI',on?92:0,140,on?'92':'0',.9);hb(180,'OIL °C',on?Math.round(40+n*35):15,120,on?String(Math.round(40+n*35)):'15',.9);
+  c.strokeStyle='#5a6570';c.lineWidth=1;c.beginPath();c.moveTo(8,205);c.lineTo(264,205);c.stroke();
+  txt(c,'FUEL',40,220,WHT,10,'center',true);txt(c,Math.round(P.fuel)+' KG',40,238,GRN,11,'center',true);txt(c,'FLAP',200,220,WHT,10,'center',true);txt(c,flapName(Math.round(P.flap)),200,238,GRN,12,'center',true);
+  if(P.rev&&P.onGround)txt(c,'BETA',72,150,GRN,11,'center',true);return}
  if(ACT&&ACT.tri){// MD-11: tres motores (el central acompaña a los otros dos)
   const n1s=[0,1,2].map(i=>P.n1e[i]||0),on=[0,1,2].map(i=>P.eng[i]>0);
   n1s.forEach((n1,i)=>{const gx=36+i*62,gy=44,r=22,a0=Math.PI*.8,a1=Math.PI*2.2,av=a0+(a1-a0)*clamp(n1/1.1,0,1);c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(gx,gy,r,a0,a1);c.stroke();
@@ -1235,8 +1238,8 @@ function sd(c,S){
   for(const[k,x]of[[0,60],[1,100],[2,172],[3,212]]){const t=Math.round(P.brkT[k]);c.strokeStyle='#fff';c.strokeRect(x-16,70,32,40);txt(c,t,x,90,t>300?AMB:GRN,11,'center',true);txt(c,'°C',x,120,CYA,8)}
   txt(c,'AUTO BRK',136,160,WHT,9);txt(c,['OFF','LO','MED','MAX'][P.abrk],136,175,P.abrk?GRN:WHT,10,'center',true);
   txt(c,P.gear>.98?'GEAR DN LOCKED':P.gear<.02?'GEAR UP':'GEAR TRANSIT',136,200,P.gear>.98||P.gear<.02?GRN:AMB,10)}
- else{txt(c,'CRUISE',136,14,WHT,11,'center',true);txt(c,'ENG',30,40,WHT,10,'left',true);txt(c,'F.USED',136,54,WHT,9);
-  txt(c,Math.round((19000-P.fuel)/2),88,54,GRN,10,'center',true);txt(c,Math.round((19000-P.fuel)/2),184,54,GRN,10,'center',true);txt(c,'OIL',136,74,WHT,9);txt(c,'12.5',88,74,GRN,10);txt(c,'12.5',184,74,GRN,10);
+ else{txt(c,'CRUISE',136,14,WHT,11,'center',true);txt(c,'ENG',30,40,WHT,10,'left',true);
+  {const ne=ACT&&ACT.single?1:ACT&&ACT.tri?3:2,xs=ne===1?[200]:ne===3?[70,136,202]:[88,184],fu=Math.round(((ACT&&ACT.fuel||19000)-P.fuel)/ne);txt(c,'F.USED',ne===1?110:136,ne===3?40:54,WHT,9);txt(c,'OIL',ne===1?110:136,74,WHT,9);xs.forEach(x=>{txt(c,fu,x,54,GRN,10,'center',true);txt(c,ne===1?'92':'12.5',x,74,GRN,10)})}
   txt(c,'AIR',30,104,WHT,10,'left',true);txt(c,'LDG ELEV AUTO',150,104,WHT,9);txt(c,(ROUTE?aptByCode(ROUTE.to).elev*FT|0:50)+' FT',240,118,GRN,9,'right');
   const ca=Math.round(Math.min(8000,S.alt*.22));txt(c,'CAB V/S',70,140,WHT,9);txt(c,Math.round(S.vs*.25/50)*50,70,156,GRN,11,'center',true);txt(c,'CAB ALT',200,140,WHT,9);txt(c,ca,200,156,GRN,11,'center',true);
   txt(c,'ΔP',136,186,WHT,9);txt(c,(Math.min(8.3,(S.alt-ca)/1450)).toFixed(1),136,200,GRN,11,'center',true)}
@@ -1384,10 +1387,8 @@ function drawRouteMap(){
  else $('#mapt').textContent='Sin ruta: generala en la MCDU (INIT → GENERAR*)';
  for(const t of TCAS.list){g.fillStyle=CYA;g.beginPath();g.arc(px(t.x),pz(t.z),4,0,7);g.fill()}
  g.save();g.translate(px(P.pos.x),pz(P.pos.z));g.rotate(hdgOf());g.strokeStyle=YEL;g.lineWidth=3;g.beginPath();g.moveTo(0,-11);g.lineTo(0,11);g.moveTo(-10,-1);g.lineTo(10,-1);g.moveTo(-4,9);g.lineTo(4,9);g.stroke();g.restore()}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== simulación: física, piloto automático, operaciones en tierra, tráfico, TCAS, avisos y sonido ===== */
 let MASS=64000,WAREA=122.6,TMAX=236000,GH=3.62,TK=1,ZF=z=>z,ACT=null;
 function setType(T){ACT=T;MASS=T.mass;WAREA=T.area;TMAX=T.tmax;GH=T.GH;TK=T.k;ZF=T.Z}
@@ -1645,6 +1646,13 @@ const SND={n:{},init(){if(AC)return;try{AC=new(window.AudioContext||window.webki
   n.rf=AC.createBiquadFilter();n.rf.type='highpass';n.rf.frequency.value=2500;n.rng=AC.createGain();noise(0).connect(n.rf).connect(n.rng).connect(n.m);
   n.ao=AC.createOscillator();n.ao.type='triangle';n.ao.frequency.value=410;n.ag=AC.createGain();n.ao.connect(n.ag).connect(n.m);n.ao.start();
   n.gr=AC.createBiquadFilter();n.gr.type='lowpass';n.gr.frequency.value=120;n.gg=AC.createGain();noise(1).connect(n.gr).connect(n.gg).connect(n.m);
+  // PC-12: turbohélice PT6 (hélice de 4 palas + silbido de turbina + soplido + rumor)
+  {const pc=n.pc={};pc.o1=AC.createOscillator();pc.o1.type='sawtooth';pc.o2=AC.createOscillator();pc.o2.type='sawtooth';pc.o3=AC.createOscillator();pc.o3.type='sine';
+   pc.lp=AC.createBiquadFilter();pc.lp.type='lowpass';pc.lp.Q.value=1.2;pc.g=AC.createGain();pc.g.gain.value=0;pc.g3=AC.createGain();pc.g3.gain.value=.6;
+   pc.o1.connect(pc.lp);pc.o2.connect(pc.lp);pc.o3.connect(pc.g3).connect(pc.lp);pc.lp.connect(pc.g).connect(n.eng);[pc.o1,pc.o2,pc.o3].forEach(o=>o.start());
+   pc.w1=AC.createOscillator();pc.w1.type='sine';pc.w2=AC.createOscillator();pc.w2.type='sine';pc.wg=AC.createGain();pc.wg.gain.value=0;pc.w1.connect(pc.wg);pc.w2.connect(pc.wg);pc.wg.connect(n.eng);pc.w1.start();pc.w2.start();
+   pc.nf=AC.createBiquadFilter();pc.nf.type='bandpass';pc.nf.Q.value=.9;pc.ng=AC.createGain();pc.ng.gain.value=0;noise(0).connect(pc.nf).connect(pc.ng).connect(n.eng);
+   pc.rf=AC.createBiquadFilter();pc.rf.type='lowpass';pc.rf.frequency.value=110;pc.rg=AC.createGain();pc.rg.gain.value=0;noise(1).connect(pc.rf).connect(pc.rg).connect(n.eng)}
   for(const k of['eg','rg','hg','og','sg','wg','rng','ag','gg'])n[k].gain.value=0;n.fan.forEach(f=>f.g.gain.value=0)}catch(e){AC=null}},
  tone(f,t0,d,v,type='sine',dec=true){if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;o.connect(g).connect(this.n.a);const t=AC.currentTime+t0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.01);if(dec)g.gain.exponentialRampToValueAtTime(.0005,t+d);else g.gain.setValueAtTime(v,t+d-.02),g.gain.linearRampToValueAtTime(0,t+d);o.start(t);o.stop(t+d+.05)},
  chime(){if(ACT&&ACT.prop){this.tone(520,0,.7,.15,'triangle');return}if(ACT&&ACT.tri){this.tone(660,0,.5,.14,'triangle');this.tone(990,0,.5,.05,'sine');return}for(const[f,v]of[[740,.22],[1480,.08],[2220,.04]])this.tone(f,0,1.3,v)},
@@ -1682,6 +1690,13 @@ const SND={n:{},init(){if(AC)return;try{AC=new(window.AudioContext||window.webki
   n.hg.gain.setTargetAtTime(run?.006+.03*n1*(1-behind*.6):0,t,.2);
   const bpf=(950+n1*3300)*pk;for(const f of n.fan){f.o.frequency.setTargetAtTime(bpf*f.m,t,.12);f.g.gain.setTargetAtTime(run?(.006+.028*n1)*f.v*(ck?.6:1-behind*.5):0,t,.15)}
   const PR=ACT&&ACT.prop,sh=PR?(48+n1*72):(42+n1*95)*pk,bz=PR?(run?.35+.65*n1:0):clamp((n1-.78)*3.5,0,1);n.o.frequency.setTargetAtTime(sh,t,.1);n.o2.frequency.setTargetAtTime(sh*(PR?2:1.51),t,.1);n.bp.frequency.setTargetAtTime(PR?260+n1*500:500+n1*500,t,.1);n.og.gain.setTargetAtTime(bz*(PR?.07+.06*(1-behind):(.05+.08*(1-behind)))*(ck?(PR?.7:.5):1),t,.2);
+  {const pc=n.pc;if(pc){if(PR){const m=P.n1e[0]||0,on=P.eng[0]>0,rn=P.eng[0]>=1,np=rn?1050+m*650:m*3000,bpf=Math.max(1,np/60*4),ng=on?(rn?62+m*42:m*300):0,k=(ck?.8:1)*(1-behind*.3);
+    pc.o1.frequency.setTargetAtTime(bpf,t,.15);pc.o2.frequency.setTargetAtTime(bpf*1.013,t,.15);pc.o3.frequency.setTargetAtTime(bpf/2,t,.15);pc.lp.frequency.setTargetAtTime(bpf*5+250,t,.15);
+    pc.g.gain.setTargetAtTime(np>60?(.05+.2*clamp((np-300)/1400,0,1))*k:0,t,.2);
+    const wf=600+ng/104*4300;pc.w1.frequency.setTargetAtTime(wf,t,.2);pc.w2.frequency.setTargetAtTime(wf*1.49,t,.2);pc.wg.gain.setTargetAtTime(ng>2?(.006+.018*ng/104)*(ck?.55:1)*(1-behind*.5):0,t,.25);
+    pc.nf.frequency.setTargetAtTime(380+m*650,t,.2);pc.ng.gain.setTargetAtTime(rn?(.03+.16*m)*k:0,t,.2);pc.rg.gain.setTargetAtTime(rn?(.08+.22*m)*(ck?.9:1):0,t,.2);
+    n.eg.gain.setTargetAtTime(0,t,.1);n.rg.gain.setTargetAtTime(0,t,.1);n.og.gain.setTargetAtTime(0,t,.1);n.hg.gain.setTargetAtTime(rn?.004+.01*m:0,t,.2);n.fan.forEach(f=>f.g.gain.setTargetAtTime(0,t,.1))}
+   else for(const g of[pc.g,pc.wg,pc.ng,pc.rg])g.gain.setTargetAtTime(0,t,.1)}}
   const starting=P.eng&&P.eng.some(e=>e>0&&e<1);n.st.frequency.setTargetAtTime(1800+n1*9000,t,.3);n.sg.gain.setTargetAtTime(starting?.018:0,t,.4);
   n.wg.gain.setTargetAtTime(Math.min(.12,V/250*.12)*(ck?1:.6),t,.2);n.rng.gain.setTargetAtTime(P.inStorm?.08:0,t,.3);
   n.ag.gain.setTargetAtTime(P.apu?.012:0,t,.5);n.gg.gain.setTargetAtTime(P.onGround?Math.min(.25,Math.abs(P.wheelSpd)/60):0,t,.1)}};
@@ -1696,10 +1711,8 @@ function ils(hdg){let best=null;const pref=ROUTE?ROUTE.arr:null;
 function seqRoute(){if(!ROUTE||P.onGround&&!P.landed)return;const W=ROUTE.wps,w=W[ROUTE.active];if(!w)return;const d=Math.hypot(w.x-P.pos.x,w.z-P.pos.z),V=P.vel.length();
  const nx=W[ROUTE.active+1];let lead=900;if(nx){const c1=Math.atan2(w.x-P.pos.x,-(w.z-P.pos.z)),c2=Math.atan2(nx.x-w.x,-(nx.z-w.z)),R=V*V/(G*Math.tan(25*D2R));lead=Math.max(500,R*Math.tan(Math.min(Math.abs(wrap(c2-c1)),2.2)/2))}
  if(d<lead&&ROUTE.active<W.length-1){ROUTE.active++;ROUTE.dirFrom=null;MCDU.dirty=true}}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== tráfico IA en aeropuertos, torre de control y listas de verificación ===== */
 const WIND={SAIG:'270 grados, 6 nudos',SAIN:'250 grados, 8 nudos',SAIS:'160 grados, 10 nudos'};
 const FLOWS=[];
@@ -1809,10 +1822,8 @@ function renderChecklists(){const box=$('#t_listas');if(!box||box.hidden)return;
 function checklistClick(e){const b=e.target.closest('[data-cl]'),li=e.target.closest('li[data-ci]');const ph=phaseList(),cur=CL.sel<0?ph:CL.sel;
  if(b){const v=b.dataset.cl;if(v==='auto')CL.sel=-1;else CL.sel=(cur+(+v)+CHECKLISTS.length)%CHECKLISTS.length;SND.click()}
  if(li){const k=cur+':'+li.dataset.ci;if(!clList()[cur].items[+li.dataset.ci][2]){CL.man.has(k)?CL.man.delete(k):CL.man.add(k);SND.click()}}renderChecklists()}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== escalera móvil para posiciones remotas y frame del avión ===== */
 const VEH_SPOT_PC={gpu:[6,-24,0],fuel:[40,6,0],cones:[0,0,0]};
 function planeFrame(){const h=P.gHdg;return{f:new V3(Math.sin(h),0,-Math.cos(h)),r:new V3(Math.cos(h),0,Math.sin(h)),h}}
@@ -1829,10 +1840,8 @@ function stairsTick(dt){const m=VEH&&VEH.stairs;if(!m)return;P.stairsT+=clamp(P.
  const out=24*(1-e)+3.75;m.position.set(d.x-F.r.x*out,gy,d.z-F.r.z*out);m.rotation.y=-(F.h+Math.PI/2);
  const st=m.getObjectByName('st');st.scale.set(1,clamp(H/3.0,.6,1.7),1);
  if(P.stairs&&P.stairsT>.98)P.doorsT.L1=1}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== rodaje: rutas de la torre, mapa del aeropuerto, línea guía y tráfico IA del aeropuerto internacional ===== */
 const toLocal=(r,x,z)=>({x:(x-r.cx)*r.rx+(z-r.cz)*r.rz,z:-((x-r.cx)*r.dx+(z-r.cz)*r.dz)});
 const toWorld=(r,p)=>{const[x,z]=aptW(r,p.x,p.z);return{x,z}};
@@ -1980,10 +1989,8 @@ function intlATC(kind){const r=AIP.r,R2=R2of(r),me=CS(),sp=CSsp(),tw=(t,s)=>atcS
  return false}
 function intlTick(){if(ATC.pending==='landAur'&&!AIP.list.some(a=>a.state==='arr'&&a.seg<=2)){ATC.pending=null;ATC.clr.land=true;const R2=R2of(AIP.r);atcSay(AIP.r,`${CS()}, pista ${R2.ends[0]}, autorizado a aterrizar.`,`${CSsp()}, pista ${spell(R2.ends[0])}, autorizado a aterrizar.`,true)}}
 function setPlayerRoute(r,res,text){APD.r=r;APD.route=res.pts;APD.text=text;showGroundRoute(r,res.pts);showAPD(true,r)}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== cabina de pasajeros, pasajeros que embarcan por la manga ===== */
 function mergeGeos(list){const pos=[],nor=[];for(const g0 of list){const g=g0.index?g0.toNonIndexed():g0;g.computeVertexNormals();pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));return g}
@@ -2043,7 +2050,7 @@ function stairWorld(){// pies y parte de arriba de la escalera (en el mundo)
  const F=planeFrame();if(ACT.prop){const pg=plane.userData.pg;pg.updateMatrixWorld(true);const w=pcSect(2.55).w,b=pg.localToWorld(T_STAIR.clone()),top=pg.localToWorld(new V3(-w-.05,-.42,2.55));b.y=gAt(b.x,b.z);return{bot:b,top,F}}
  const d=doorL1(),top=d.clone().addScaledVector(F.r,-.55),bot=d.clone().addScaledVector(F.r,-6.6);bot.y=gAt(bot.x,bot.z);return{bot,top,F}}
 const T_STAIR=new V3(-1.95,-1.5,2.55);
-function vehPark(k){const S=stairWorld(),F=S.F,van=PAX.via==='van',c=S.bot.clone().addScaledVector(F.r,van?-4.2:-8.5).addScaledVector(F.f,van?1.2:-1.5+k*0);c.y=gAt(c.x,c.z);return{c,h:F.h,door:c.clone().addScaledVector(F.r,van?1.2:1.5)}}
+function vehPark(k){const S=stairWorld(),F=S.F,van=PAX.via==='van',c=S.bot.clone().addScaledVector(F.r,van?-2.6:-8.5).addScaledVector(F.f,van?-6.8:-1.5);c.y=gAt(c.x,c.z);return{c,h:F.h,door:c.clone().addScaledVector(F.r,van?1.2:1.5)}}
 function paxPathFor(seatI){const C=PAX.cab,L=C.L,s=L.seats[seatI],f=L.floor,u=L.u,ax=s.aisle,inside=[planePt(ax,f,L.doorZ+(ACT.prop?0:.9*u)),planePt(ax,f,s.z),planePt(s.x,f,s.z)];
  if(PAX.via==='jet')return[...jetPath(PAX.gate),planePt(-1.75,f,L.doorZ),planePt(-.6*u,f,L.doorZ),...inside];
  const S=stairWorld(),V=PAX.vp;const pre=[V.door.clone(),S.bot,S.top];
@@ -2091,10 +2098,8 @@ function paxTick(dt){if(!PAX.mode)return;
  const vehBusy=PAX.via!=='jet'&&(PAX.veh||PAX.mode==='deboard'&&PAX.vi<PAX.vehN&&PAX.boarded<PAX.total);
  if(!PAX.queue.length&&!PAX.list.length&&!vehBusy){toast(PAX.mode==='board'?`Embarque completo: ${PAX.total} pasajeros a bordo.`:'Desembarque completo.',3500);if(PAX.mode==='board')say('boarding completed');PAX.mode=''}}
 const paxOnBoard=()=>PAX.cab?PAX.cab.occ.filter(Boolean).length:0;
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== tripulación IA: copiloto (PM) o capitán (PF) ===== */
 const CREW={mode:'off',radio:true,ph:'',said:{},t:0,msg:'',holdWait:0,gpath:null,gi:0,gr:null,gstop:null,lastRadio:-99};
 const CREW_N={off:'Sin tripulación IA',pm:'Copiloto IA (vos volás, la IA te ayuda)',pf:'Capitán IA (la IA vuela, vos sos copiloto)'};
@@ -2207,10 +2212,8 @@ function crewDepart(dt){const gt=P.gate;crewHoldStill();if(!P.powered||!P.apu&&!
  if(!ATC.clr.push){crewRadio('push');return}P.pbrk=false;once('push',()=>{pushToggle();crewSay('Pushback y puesta en marcha.')})}
 function crewTick(dt,S){CREW.t+=dt;if(CREW.offAt&&CREW.t>CREW.offAt){CREW.offAt=0;P.eng.forEach((e,i)=>engMaster(i))}if(CREW.mode==='off'||!running||paused)return;if(CREW.mode==='pf')crewFly(dt,S);crewPM(dt,S)}
 function crewReset(){CREW.said={};CREW.gpath=null;CREW.gi=0;CREW.desc=false;CREW.lineup=false;CREW.gr=null;CREW.fT=0;CREW.gearAt=0;CREW.offAt=0;CREW.ga=false;CREW.lu1=false}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== planificador de vuelo (antes de iniciar) ===== */
 const PLAN={from:'SAIG',to:'SAAU',dep:null,arr:null,gate:null,pts:[],crz:120,spdClb:250,spdCrz:290,spdDes:260,startN:0,usr:0,hover:null};
 const isPC=()=>$('#acsel').value==='pc12';
@@ -2273,10 +2276,8 @@ function planUI(){
  $('#pgo').onclick=()=>{planRead();const R=planRoute();if(!R){toast('Elegí origen, destino y pistas',2000);return}SND.init();useType($('#acsel').value);camMode=+($('#camsel').value);if(camMode===1)Object.assign(look,CK_VIEWS[0]);
   setTime(+$('#hoursel').value);TIME.rate=+$('#ratesel').value;CREW.mode=$('#crewsel').value;$('#plan').hidden=true;start(PLAN.startN,{route:R,gate:PLAN.gate,dep:PLAN.dep})};
  addEventListener('resize',()=>{if(!$('#plan').hidden)planDraw()})}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== clima: viento (cruzado), tormenta sobre un aeropuerto, windshear y motor y al aire ===== */
 const WX={mode:'calm',dir:270,spd:4,ap:null,apStorm:null,xDir:0,xSpd:0,gust:0,mb:null,t:0};
 const WSH={react:false,pws:null,F:0,hwPrev:null};
@@ -2350,10 +2351,8 @@ function towerGoAround(S){if(GA.on||P.onGround||!ATC.rwy||S.raft>900||S.vs>0)ret
  atcSay(r,`${me}, ¡go around! Repito, motor y al aire, tráfico en la pista. Suba y mantenga ${Math.round((r.elev*FT+3000)/100)*100} pies, rumbo de pista.`,`${sp}, go around, repito, motor y al aire, tráfico en la pista.`,true);goAround('tower')}
 /* PFD: aviso de windshear */
 const _pfdWX=pfd;pfd=function(c,S){_pfdWX(c,S);if(WSH.react||WSH.pws){const red=WSH.react||WSH.pws==='ga';c.fillStyle='rgba(0,0,0,.6)';c.fillRect(76,186,120,20);txt(c,WSH.react?'WINDSHEAR':'W/S AHEAD',136,197,red?'#ff2d2d':'#ffa31a',14,'center',true)}};
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== sistemas del avión: eléctrico, ADIRS, combustible, overhead clickeable, autotest, cold & dark, guía de estacionamiento ===== */
 const hasBat=()=>P.bat&&(P.bat[0]||P.bat[1]);
 const extAvail=()=>!!P.gate&&atGate()&&!P.push;
@@ -2498,10 +2497,8 @@ function drawVDGS(g,st,b){g.vd.t.needsUpdate=true;const c=g.vd.g,W=256,H=320;c.f
  else{const f=clamp(b.al/45,0,1),hh=f*170;c.fillStyle=Y;c.fillRect(W/2-12,250-hh,24,hh);c.fillRect(W/2-60,252,120,8);
   if(b.al<20)txt(c,b.al.toFixed(1)+' m',W/2,290,Y,28,'center',true);if(P.vel.length()>3&&bl)txt(c,'SLOW',W/2,72,R,30,'center',true)}
  if(Math.abs(b.cr)>.5){const dir=b.cr>0?1:-1,x=W/2+dir*86,y=160;if(bl||Math.abs(b.cr)<2){c.fillStyle=Math.abs(b.cr)>3?R:Y;c.beginPath();c.moveTo(x+dir*30,y);c.lineTo(x-dir*10,y-28);c.lineTo(x-dir*10,y+28);c.closePath();c.fill()}}}
-
 </script>
-<script>
-'use strict';
+<script>'use strict';
 /* ===== entrada, cámaras, interfaz, escenarios y bucle principal ===== */
 let camSnap=true,plane,camMode=0,show2D=true,SNAP=null,look={y:0,p:-.1,f:68},orb={y:Math.PI*.8,p:.25,d:75};
 const K={};
@@ -2533,7 +2530,7 @@ function onKey(e){const c=e.code,k=e.key;
  if(c==='KeyM')showRouteMap(true);if(c==='KeyU'){$('#mcdu').hidden=false;MCDU.dirty=true}
  if(c==='Tab'){show2D=!show2D}
  if(c==='KeyL'){const on=!LIGHTS.land;LIGHTS.land=on;LIGHTS.taxi=on;OVH_DIRTY=true;syncPanel();toast(on?'Luces de aterrizaje y rodaje ENCENDIDAS':'Luces de aterrizaje y rodaje apagadas',1500)}
- if(c==='KeyO')$('#panel').hidden=!$('#panel').hidden;
+ if(c==='KeyO'){$('#panel').hidden=!$('#panel').hidden;syncPanel()}
  if(c==='KeyJ')jetwayToggle();if(c==='KeyY')pushToggle();
  if(c==='Digit9')fcuShow(!fcuVis);if(c==='Digit6')crewMode();if(c==='Digit0')showAPD($('#apd').hidden);if(c==='Digit7')ovhdShow($('#ovhd').hidden);
  if(k===','){$('#panel').hidden=false;showTab('listas')}if(c==='Digit8'){$('#panel').hidden=false;showTab('radio')}}
@@ -2566,7 +2563,7 @@ function toMenu(){running=false;try{SND.n.m.gain.cancelScheduledValues(0);SND.n.
 const PLANES={},NOLIGHTS={};
 function ovhdShow(v){$('#ovhd').hidden=!v;if(v)drawOvhd()}
 function drawOvhd(){if(!CK)return;drawOverhead(CK.du.ovh.g);CK.du.ovh.t.needsUpdate=true;const c=$('#ovhdc'),g=c.getContext('2d');g.drawImage(CK.du.ovh.c,0,0,c.width,c.height)}
-function useType(k){const T=TYPES[k];setType(T);if(!PLANES[k]){const p=buildA320('iara',true,k);p.userData.ext=p.children[0];const ck=buildCockpit(p,T);buildCabin(p,T);PLANES[k]={p,ck}}
+function useType(k){const T=TYPES[k];setType(T);document.body.classList.toggle('pc12',!!T.single);if(!PLANES[k]){const p=buildA320('iara',true,k);p.userData.ext=p.children[0];const ck=buildCockpit(p,T);buildCabin(p,T);PLANES[k]={p,ck}}
  if(plane&&plane!==PLANES[k].p)scene.remove(plane);plane=PLANES[k].p;if(!plane.parent)scene.add(plane);CK=PLANES[k].ck;CK_EYE=eyeFor(T)}
 function buildUI(){
  // FCU
@@ -2621,7 +2618,7 @@ function buildUI(){
 function showTab(t){if(t==='radio')setTimeout(renderAtc,0);if(t==='listas')setTimeout(renderChecklists,0);document.querySelectorAll('#panel .tab').forEach(x=>x.hidden=x.id!=='t_'+t);document.querySelectorAll('#panel .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
 function syncPanel(){document.querySelectorAll('#panel [data-l]').forEach(b=>b.classList.toggle('on',!!LIGHTS[b.dataset.l]));
  const st={mode:P.engMode==='IGN',jet:P.gate&&P.gate.jw.tgt===1,svc:!!P.svc,push:!!P.push,pbrk:P.pbrk,apu:P.apu,e1:P.eng&&P.eng[0]>0,e2:P.eng&&P.eng[1]>0,e3:P.eng&&P.eng[2]>0,abrk:P.abrk>0,board:PAX.mode==='board',deboard:PAX.mode==='deboard',apd:!$('#apd').hidden,crew:CREW.mode!=='off'};const pi=$('#paxinfo');if(pi)pi.textContent=`Pasajeros a bordo: ${paxOnBoard()}${PAX.mode?' · '+(PAX.mode==='board'?'embarcando':'desembarcando')+'…':''} · Tripulación: ${CREW_N[CREW.mode]}`;
- document.querySelectorAll('#panel .tri').forEach(b=>b.hidden=!(ACT&&ACT.tri));{const b2=document.querySelector('#panel [data-g="e2"]');if(b2)b2.textContent=ACT&&ACT.tri?'Motor 2 (cola)':'Motor 2'}document.querySelectorAll('#panel [data-g]').forEach(b=>{b.classList.toggle('on',!!st[b.dataset.g]);if(b.dataset.g==='abrk')b.textContent='Autofreno '+['OFF','LO','MED','MAX'][P.abrk||0]});
+ document.querySelectorAll('#panel .tri').forEach(b=>b.hidden=!(ACT&&ACT.tri));{const b2=document.querySelector('#panel [data-g="e2"]');if(b2)b2.textContent=ACT&&ACT.tri?'Motor 2 (cola)':'Motor 2'}{const sg=!!(ACT&&ACT.single);for(const k of['apu','e2']){const b=document.querySelector('#panel [data-g="'+k+'"]');if(b)b.hidden=sg}const b1=document.querySelector('#panel [data-g="e1"]');if(b1)b1.textContent=sg?'Motor':'Motor 1'}document.querySelectorAll('#panel [data-g]').forEach(b=>{b.classList.toggle('on',!!st[b.dataset.g]);if(b.dataset.g==='abrk')b.textContent='Autofreno '+['OFF','LO','MED','MAX'][P.abrk||0]});
  const os={cyc:TIME.rate>0,radio:CREW.radio,fcu:fcuVis,day:TOD==='day',dusk:TOD==='dusk',night:TOD==='night',law:!!law,wx:wxOn,tcas:TCAS.on,'2d':show2D,snd:!muted};document.querySelectorAll('#panel [data-o]').forEach(b=>b.classList.toggle('on',!!os[b.dataset.o]))}
 let hintT=0;function fcuHint(){if(performance.now()-hintT<6000)return;hintT=performance.now();toast('El piloto automático está desconectado: apretá AP1 (o Z) para que el avión siga estos valores',3500)}
 function updFCU(){$('#f_spd').textContent=AP.athr?Math.round(AP.spd):'---•';$('#f_hdg').textContent=AP.lat==='HDG'?String(Math.round(AP.hdg)).padStart(3,'0'):'---•';$('#f_alt').textContent=AP.alt;
@@ -2655,7 +2652,7 @@ function drawHud(S){
 
 /* ---------- cámara ---------- */
 function updCam(dt,S){
- const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode>=4||(camMode===2&&false);plane.userData.P.fus.visible=camMode!==4&&!(PROP&&camMode===1);
+ const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode>=4||(camMode===2&&false);plane.userData.P.fus.visible=camMode!==4;
  if(camMode===0||camMode===2){camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.15,innerWidth,innerHeight)}else camera.clearViewOffset();
  if(camMode===0){const h=S.hdg;tv.set(p.x-Math.sin(h)*58,p.y+11,p.z+Math.cos(h)*58);if(camSnap){camera.position.copy(tv);camSnap=false}else camera.position.lerp(tv,1-Math.exp(-dt*4));camera.up.set(0,1,0);fwd.set(0,0,-1).applyQuaternion(P.q);camera.lookAt(tv2.copy(p).addScaledVector(fwd,25).add(up.set(0,3,0)));camera.fov=60}
  else if(camMode===1){camera.position.copy(CK_EYE).applyQuaternion(P.q).add(p);camera.quaternion.copy(P.q).multiply(dq.setFromEuler(E.set(look.p,look.y,0,'YXZ')));camera.fov=look.f}
@@ -2734,7 +2731,6 @@ function boot(){buildHeights();buildNavDB();initWorld();
  window.__sim={P,AIP,PAX,CREW,PLAN,TIME,APD,crewMode,boardingStart,planOpen,setTime,step,inp,start,AP,ROUTE:()=>ROUTE,genRoute,setLaw:v=>law=v,snapshot,apUpdate,seqRoute,warns:()=>warns};
  requestAnimationFrame(frame)}
 setTimeout(boot,30);
-
 </script>
 </body>
 </html>
