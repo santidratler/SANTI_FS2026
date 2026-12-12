@@ -504,7 +504,7 @@ function paintPC12(liv){const W=2048,H=512,c=document.createElement('canvas');c.
   g.fillStyle=liv.acc;g.beginPath();for(let z=-5;z<=6.6;z+=.05)g.lineTo(pz(z),pyS(z,-.2+Math.max(0,z-1)*.055,s));for(let z=6.6;z>=-5;z-=.05)g.lineTo(pz(z),pyS(z,-.25+Math.max(0,z-1)*.058,s));g.fill();
   // ventanas de pasajeros (rectángulos redondeados) y de cabina
   for(const z of PC_WIN){const a=pyS(z,.52,s),b=pyS(z,.12,s),x=pz(z-.17),w=pz(z+.17)-x;g.fillStyle='#9aa3ad';rr2(g,x-3,Math.min(a,b)-3,w+6,Math.abs(b-a)+6,10);g.fill();g.fillStyle='#17202b';rr2(g,x,Math.min(a,b),w,Math.abs(b-a),9);g.fill();mg.fillStyle='#000';rr2(mg,x,Math.min(a,b),w,Math.abs(b-a),9);mg.fill()}
-  {const R=th=>s>0?py(th):H-py(th);g.fillStyle='#17202b';mg.fillStyle='#000';for(const G of[g,mg]){G.beginPath();G.moveTo(pz(-3.5),R(.44));G.lineTo(pz(-3.05),R(.42));G.lineTo(pz(-3.05),R(.76));G.lineTo(pz(-3.66),R(.76));G.closePath();G.fill()}}
+  {const R=th=>s>0?py(th):H-py(th);g.fillStyle='#17202b';mg.fillStyle='#000';for(const G of[g,mg]){G.beginPath();G.moveTo(pz(-3.5),R(.44));G.lineTo(pz(-3.1),R(.42));G.lineTo(pz(-3.03),pyS(-3.03,.4,s));G.lineTo(pz(-3.88),pyS(-3.88,.4,s));G.closePath();G.fill()}}
   // puertas
   g.strokeStyle='#8d96a0';g.lineWidth=3;const dz=(z0,z1,y0,y1)=>{const a=pyS((z0+z1)/2,y1,s),b=pyS((z0+z1)/2,y0,s);rr2(g,pz(z0),Math.min(a,b),pz(z1)-pz(z0),Math.abs(b-a),8);g.stroke()};
   if(s<0){dz(-2.82,-2.27,-.45,.85);dz(1.95,3.15,-.48,.95)}}
@@ -524,6 +524,7 @@ function buildPC12(livKey='iara',hi=true){
  const P={bogies:[],flaps:[],slats:[],ail:[],spoil:[],elev:[],rud:null,mg:[],ng:null,cg:null,wheels:[],bayDoors:[],fans:[],rev:[],doors:{},lights:{},mats:M};
  const add=(geo,mat,par=pg)=>{const m=new THREE.Mesh(geo,mat);par.add(m);return m};
  P.fus=add(pcFusGeo(PCZ0,PCZ1,1,hi?48:24),M.fus);
+ for(const zc of[PCZ0+.001,PCZ1-.001]){const pts=[];for(let j=0;j<=32;j++){const q=pcPt(zc,j/32*Math.PI*2);pts.push(new THREE.Vector2(q[0],q[1]))}const cp=add(new THREE.ShapeGeometry(new THREE.Shape(pts)),PH(0xe9ecef,40,{side:THREE.DoubleSide}));cp.position.z=zc}
  // superficies móviles (bisagra sobre el borde)
  const mov=(stF,x0,x1,c0,c1,hc,mat,arr)=>{const a=stF(x0),b=stF(x1),geo=loft([a,b],c0,c1,{n:8});const hp=S=>{const f=foil(hc,S.t,S.cam||0),y=(f[0]+f[1])/2;return new V3(S.le[0]+S.td[0]*y*S.ch+S.cd[0]*hc*S.ch,S.le[1]+S.td[1]*y*S.ch+S.cd[1]*hc*S.ch,S.le[2]+S.td[2]*y*S.ch+S.cd[2]*hc*S.ch)};
   const h0=hp(a),h1=hp(b),piv=h0.clone().add(h1).multiplyScalar(.5),axis=h1.clone().sub(h0).normalize();geo.translate(-piv.x,-piv.y,-piv.z);const m=new THREE.Mesh(geo,mat);m.position.copy(piv);m.userData={piv,axis,ch:(a.ch+b.ch)/2};pg.add(m);if(arr)arr.push(m);return m};
