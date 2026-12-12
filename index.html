@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.45 B
 #replay .rec{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff3b3b;margin-right:6px;animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
 body.replaying #hud,body.replaying #fcu,body.replaying #fcushow,body.replaying #atclog,body.replaying #panel,body.replaying #guide,body.replaying #help,body.replaying #mcdu,body.replaying #apd{display:none!important}
 
-#efb{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);aspect-ratio:1024/720;z-index:9;background:#111;border:10px solid #1a1d21;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.6)}#efb canvas{width:100%;height:100%;display:block;border-radius:8px;cursor:pointer}
+#efb{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(860px,94vw);aspect-ratio:1024/720;z-index:9;background:#111;border:10px solid #1a1d21;border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.6)}#efb .efbx{position:absolute;top:-16px;right:-16px;width:36px;height:36px;border-radius:50%;border:none;background:#2b333d;color:#fff;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5)}body:not(.pc12) .pc12only{display:none}#efb canvas{width:100%;height:100%;display:block;border-radius:8px;cursor:pointer}
 .ilsrow{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#ff7ef0}.ilsrow input{width:70px;background:#0b0f14;color:#fff;border:1px solid #3a4654;border-radius:6px;padding:5px;font:inherit}.ilsrow button{padding:5px 8px}#ilscur{font-size:11px;color:#9aa6b2}
 body.pc12 #panel [data-g=apu],body.pc12 #panel [data-g=e2],body.pc12 #panel [data-g=e3],body.pc12 #panel [data-g=mode]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -136,7 +136,7 @@ kbd{font:10px "B612 Mono";color:var(--cy);float:right;margin-top:2px}
    <div><span>Ciclo de flaps</span><kbd>F</kbd></div><div><span>Tren / frenos / reversas</span><kbd>G / B / R</kbd></div>
    <div><span>Freno de estacionamiento</span><kbd>.</kbd></div><div><span>Luces de aterrizaje</span><kbd>L</kbd></div>
    <div><span>MCDU / mapa de ruta</span><kbd>U / M</kbd></div><div><span>Piloto automático / A/THR</span><kbd>Z / X</kbd></div>
-   <div><span>Manga / pushback / panel</span><kbd>J / Y / O</kbd></div><div><span>Radio (torre) / listas</span><kbd>8 / ,</kbd></div><div><span>Ocultar panel del AP</span><kbd>9</kbd></div><div><span>Overhead en pantalla</span><kbd>7</kbd></div><div><span>Pausa (menú: continuar, ajustes, reproducción, salir)</span><kbd>P</kbd></div><div><span>Tablet (EFB): embarque, cartas, rodaje, ILS</span><kbd>B</kbd></div><div><span>Tripulación IA (copiloto / capitán)</span><kbd>6</kbd></div><div><span>Mapa del aeropuerto</span><kbd>0</kbd></div><div><span>Cámara / vistas de cabina</span><kbd>C / 1-5</kbd></div>
+   <div><span>Manga / pushback / panel</span><kbd>J / Y / O</kbd></div><div><span>Radio (torre) / listas</span><kbd>8 / ,</kbd></div><div><span>Ocultar panel del AP</span><kbd>9</kbd></div><div><span>Overhead en pantalla</span><kbd>7</kbd></div><div><span>Pausa (menú: continuar, ajustes, reproducción, salir)</span><kbd>P</kbd></div><div><span>Tablet (EFB): tocala en la cabina</span><kbd>clic</kbd></div><div><span>Tripulación IA (copiloto / capitán)</span><kbd>6</kbd></div><div><span>Mapa del aeropuerto</span><kbd>0</kbd></div><div><span>Cámara / vistas de cabina</span><kbd>C / 1-5</kbd></div>
   </div>
   <p class="note">El MD-11 tiene tres motores (uno en la cola), cabina con seis pantallas y cuernos de mando. El A330 es más grande y pesado: necesita más pista y reacciona más lento. Ojo: no combines Ctrl con W, porque el navegador cierra la pestaña. Mientras bajás potencia usá la flecha ↑. Las alarmas son imitaciones sintetizadas de las de un Airbus. <span id="best"></span></p>
  </div>
@@ -1126,7 +1126,7 @@ function cockpitAct(a,hit){
  if(a==='mcdu'){if(!duOn())return toast('La MCDU no tiene energía',1500);$('#mcdu').hidden=false;MCDU.dirty=true}
  else if(a==='flap')onKey({code:'KeyF',key:'f'});else if(a==='master')masterReset();else if(a==='gear')onKey({code:'KeyG',key:'g'});
  else if(a==='ovh'){if(hit&&hit.uv)overheadClick(hit.uv.x*1024,(1-hit.uv.y)*1024)}
- else if(a==='efb'){if(hit&&hit.uv)efbClick(hit.uv.x*EFB.W,(1-hit.uv.y)*EFB.H)}
+ else if(a==='efb'){efbShow(true)}
  else if(a==='m1')engMaster(0);else if(a==='m2')engMaster(1);else if(a==='m3')engMaster(2);else if(a==='engmode')engModeToggle();else if(a==='pbrk')onKey({code:'Period',key:'.'})}
 </script>
 <script>'use strict';
@@ -1917,7 +1917,7 @@ function showGroundRoute(r,pts){if(GUIDE_LINE){scene.remove(GUIDE_LINE);GUIDE_LI
 
 /* --- mapa del aeropuerto --- */
 const APD={r:null,route:null,names:[],text:''};
-function showAPD(v,r){if(v&&camMode===1&&CK&&CK.efb&&CK.g.visible){if(r)APD.r=r;EFB.page='taxi';efbDraw();toast('Mapa de rodaje en la tablet<br>(tecla B para verla grande)',2200);return}const o=$('#apd');if(r)APD.r=r;if(!APD.r)APD.r=nearestApt().r;if(!APD.r.main||APD.r.kind==='aerodrome'){APD.r=aptByCode(APD.r.code)}o.hidden=!v;if(v)drawAPD()}
+function showAPD(v,r){if(v&&camMode===1&&CK&&CK.efb&&CK.g.visible){if(r)APD.r=r;EFB.page='taxi';efbDraw();toast('Mapa de rodaje en la tablet<br>(tocala para verla grande)',2200);return}const o=$('#apd');if(r)APD.r=r;if(!APD.r)APD.r=nearestApt().r;if(!APD.r.main||APD.r.kind==='aerodrome'){APD.r=aptByCode(APD.r.code)}o.hidden=!v;if(v)drawAPD()}
 function drawAPDOn(g,W,H,r){
  const R2=R2of(r),x0=R2?-1500:-250,x1=520,z0=-r.len/2-150,z1=r.len/2+150,sc=Math.min(W/(z1-z0),H/(x1-x0))*.94,ox=W/2,oy=H/2,cx=(x0+x1)/2,cz=(z0+z1)/2;
  const P=(x,z)=>[ox+(-(z-cz))*sc,oy-(x-cx)*sc];
@@ -2555,8 +2555,8 @@ function crewIlsReport(){atcLog('Vos (copiloto)',`Capitán, ILS ${NAVR.f} sinton
 function crewIlsTick(S){if(!ROUTE||!ROUTE.arr||P.onGround)return;const ae=ROUTE.arr,ok=NAVR.f===ae.freq,rem=routeRemain(),near=rem<90000&&(CREW.desc||S.vs<-300||rem<45000);if(!near||ok)return;
  if(CREW.mode==='pm')once('ilsset',()=>{NAVR.f=ae.freq;ilsUI();crewSay(`Puse la frecuencia del ILS pista ${ae.name} de ${ae.r.name}: ${ae.freq}, identificado ${ae.ident}.`)});
  else if(CREW.mode==='pf'){if(rem<14000){NAVR.f=ae.freq;ilsUI();crewSay('No llegamos: la sintonizo yo.');return}
-  if(!CREW.ilsAskT||CREW.t-CREW.ilsAskT>45){CREW.ilsAskT=CREW.t;crewSay(`Necesito la frecuencia del ILS pista ${ae.name} de ${ae.r.name}. Buscala en la tablet (tecla B → Cartas) y ponela en Radio → ILS.`)}}}
-addEventListener('click',e=>{if(e.target&&e.target.id==='ilsset'){const i=$('#ilsin');if(i&&tuneILS(i.value,'player'))i.value=''}});
+  if(!CREW.ilsAskT||CREW.t-CREW.ilsAskT>45){CREW.ilsAskT=CREW.t;crewSay(`Necesito la frecuencia del ILS pista ${ae.name} de ${ae.r.name}. Buscala en la tablet (${ACT&&ACT.prop?'panel O → Radio → Abrir tablet':'tocala en la cabina'} → Cartas) y ponela en la tablet o en Radio → ILS.`)}}}
+addEventListener('click',e=>{if(e.target&&e.target.id==='efbopen'){efbShow(true);return}if(e.target&&e.target.id==='ilsset'){const i=$('#ilsin');if(i&&tuneILS(i.value,'player'))i.value=''}});
 addEventListener('keydown',e=>{if(e.target&&e.target.id==='ilsin'&&e.key==='Enter'){if(tuneILS(e.target.value,'player'))e.target.value='';e.target.blur()}});
 
 /* ---------- tablet (EFB) ---------- */
@@ -2639,9 +2639,9 @@ function efbRadio(g,W,H){const e=ilsByFreq(NAVR.f);txt(g,'RADIO NAV · ILS',40,1
  efbBtn(g,460,345,240,70,'SINTONIZAR',()=>{if(tuneILS(EFB.entry,'player'))EFB.entry=''});efbBtn(g,460,427,240,70,'BORRAR',()=>{EFB.entry=''});
  const ae=ROUTE&&ROUTE.arr;if(ae)txt(g,'Llegada: '+ae.r.code+' pista '+ae.name+' — mirá la frecuencia en CARTAS',460,560,'#9fb0c2',17,'left')}
 function efbClick(x,y){for(const b of EFB.btns)if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.f();SND.click&&SND.click();efbDraw();return}}
-function efbShow(v){efbInit();const o=$('#efb');if(!o)return;if(v===undefined)v=o.hidden;o.hidden=!v;EFB.big=v;if(v){if(!o.contains(EFB.cv))o.appendChild(EFB.cv);efbDraw()}}
+function efbShow(v){efbInit();const o=$('#efb');if(!o)return;if(v===undefined)v=o.hidden;o.hidden=!v;EFB.big=v;if(v){if(!o.contains(EFB.cv))o.appendChild(EFB.cv);if(!o.querySelector('.efbx')){const b=document.createElement('button');b.className='efbx';b.textContent='✕';b.title='Cerrar tablet';b.onclick=()=>efbShow(false);o.appendChild(b)}efbDraw()}}
 setInterval(()=>{if(EFB.big&&running)efbDraw();ilsUI()},400);
-addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;if(e.code==='KeyB'&&running&&$('#plan').hidden)efbShow();if(e.code==='Escape'&&EFB.big){efbShow(false);e.stopImmediatePropagation()}});
+addEventListener('keydown',e=>{if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;if(e.code==='Escape'&&EFB.big){efbShow(false);e.stopImmediatePropagation()}});
 </script>
 <script>/* ---------- grabación, menú de pausa y reproducción (replay) ---------- */
 // Se graba en memoria 10 veces por segundo. Al salir al menú o empezar otro vuelo se borra.
@@ -2797,13 +2797,13 @@ function buildUI(){setTimeout(()=>{pmInit();rpInit()},0);
   if(a==='vs-')AP.vsSel=Math.max(-4000,AP.vsSel-100);if(a==='vs+')AP.vsSel=Math.min(4000,AP.vsSel+100);if(a==='vs-'||a==='vs+'){AP.vert='V/S'}
   if(a==='hdgpull'){AP.lat='HDG';AP.navArm=false}if(a==='nav'){if(ROUTE){if(AP.ap1)AP.lat='NAV';else AP.navArm=true}else toast('No hay ruta: generala en la MCDU (U)',2000)}
   if(a==='lvl')AP.vert=AP.alt>SNAP.alt?'OP CLB':'OP DES';if(a==='altpush'){AP.alt=Math.round(SNAP.alt/100)*100;AP.vert='ALT'}
-  if(a==='hide'){fcuShow(false);return}if(a==='loc'){AP.loc=!AP.loc;AP.appr=false}if(a==='appr'){AP.appr=!AP.appr;AP.loc=false;if(AP.appr&&!ilsByFreq(NAVR.f))toast('APPR armado, pero no hay frecuencia ILS sintonizada.<br>Ponela en Radio → ILS (la ves en la tablet, tecla B).',4000)}if(a==='ap')apToggle();if(a==='athr')onKey({code:'KeyX',key:'x'});updFCU()}
+  if(a==='hide'){fcuShow(false);return}if(a==='loc'){AP.loc=!AP.loc;AP.appr=false}if(a==='appr'){AP.appr=!AP.appr;AP.loc=false;if(AP.appr&&!ilsByFreq(NAVR.f))toast('APPR armado, pero no hay frecuencia ILS sintonizada.<br>Ponela en Radio → ILS (la frecuencia está en la tablet de la cabina).',4000)}if(a==='ap')apToggle();if(a==='athr')onKey({code:'KeyX',key:'x'});updFCU()}
  // panel lateral
  const pn=$('#panel');pn.innerHTML=`<div class="tabs"><button data-t="tierra">Tierra</button><button data-t="radio">Radio</button><button data-t="listas">Listas</button><button data-t="luces">Luces</button><button data-t="opc">Opc.</button><button class="x" data-t="x">✕</button></div>
  <div class="tab" id="t_tierra"><ol class="guide"><li>MCDU (U): INIT → GENERAR ruta</li><li>Manga (J) y servicio fuera</li><li>Baliza ON, soltar freno (.)</li><li>Pushback (Y)</li><li>Arrancar motores</li><li>Flaps 1+F (F), rodar a la pista</li></ol>
   <div class="grid"><button data-g="jet">Manga <kbd>J</kbd></button><button data-g="svc">Servicio de tierra</button><button data-g="push">Pushback <kbd>Y</kbd></button><button data-g="pbrk">Freno estac. <kbd>.</kbd></button>
   <button data-g="apu">APU</button><button data-g="e1">Motor 1</button><button data-g="e2">Motor 2</button><button data-g="e3" class="tri">Motor 3</button><button data-g="abrk">Autofreno</button><button data-g="mode">ENG MODE</button><button data-g="ovh">Overhead <kbd>7</kbd></button><button data-g="board">Embarque de pasajeros</button><button data-g="deboard">Desembarque</button><button data-g="apd">Mapa del aeropuerto <kbd>0</kbd></button><button data-g="crew">Tripulación IA <kbd>6</kbd></button></div><p id="paxinfo" class="legend"></p></div>
- <div class="tab" id="t_radio"><div class="grid"><button data-a="push">Pedir pushback</button><button data-a="taxi">Pedir rodaje</button><button data-a="takeoff">Listo para despegar</button><button data-a="land">Pedir aterrizaje</button><button data-a="vacate">Pista libre</button><button data-a="goaround">Motor y al aire (go around)</button></div><div class="ilsrow"><b>ILS</b><input id="ilsin" inputmode="decimal" maxlength="6" placeholder="110.30"><button id="ilsset">Sintonizar</button><span id="ilscur">—</span></div><div id="atcfull"></div></div>
+ <div class="tab" id="t_radio"><div class="grid"><button data-a="push">Pedir pushback</button><button data-a="taxi">Pedir rodaje</button><button data-a="takeoff">Listo para despegar</button><button data-a="land">Pedir aterrizaje</button><button data-a="vacate">Pista libre</button><button data-a="goaround">Motor y al aire (go around)</button></div><div class="ilsrow"><b>ILS</b><input id="ilsin" inputmode="decimal" maxlength="6" placeholder="110.30"><button id="ilsset">Sintonizar</button><span id="ilscur">—</span></div><button id="efbopen" class="pc12only" style="margin-top:6px">Abrir tablet (cartas)</button><div id="atcfull"></div></div>
  <div class="tab" id="t_listas"></div>
  <div class="tab" id="t_luces"><div class="grid">${[['nav','Navegación'],['beacon','Baliza'],['strobe','Estroboscópicas'],['land','Aterrizaje'],['taxi','Rodaje'],['wing','Alas'],['logo','Logo'],['cabin','Cabina'],['signs','Cinturones']].map(([k,l])=>`<button data-l="${k}">${l}</button>`).join('')}</div></div>
  <div class="tab" id="t_opc"><div class="grid"><button data-o="day">Día</button><button data-o="dawn">Amanecer</button><button data-o="dusk">Atardecer</button><button data-o="night">Noche</button><button data-o="cyc">Ciclo ×120</button><button data-o="radio">Radio automática</button><button data-o="law">Ley normal/alterna</button><button data-o="wx">Radar WX</button><button data-o="tcas">TCAS</button><button data-o="2d">Instrumentos 2D <kbd>Tab</kbd></button><button data-o="snd">Sonido <kbd>K</kbd></button><button data-o="fcu">Panel AP <kbd>9</kbd></button></div></div>`;
