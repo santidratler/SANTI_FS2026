@@ -507,7 +507,7 @@ function animA320(root,A,dt,t){
  for(const k in P.doors){const d=P.doors[k],o=A.doors[k]||0;if(d.userData.hinge==='fwd')d.rotation.y=d.userData.side*o*1.6;else if(d.userData.hinge==='stair'){d.rotation.z=o*2.2;for(const c of d.children)if(c.userData.stp)c.visible=o>.02}else d.rotation.z=d.userData.side*o*1.4;d.userData.hole.visible=o>.02}
  // luces
  const L=P.lights,lt=A.lights,night=A.night;
- const vis=(sp,on,day)=>{sp.visible=on;if(on){const k=night?1:day;sp.material.opacity=k;sp.scale.setScalar(sp.userData.size*(night?1:.6))}};
+ const vis=(sp,on,day)=>{on=!!on;sp.visible=on;if(on){const k=night?1:day;sp.material.opacity=k;sp.scale.setScalar(sp.userData.size*(night?1:.6))}};
  vis(L.navL,lt.nav,.25);vis(L.navR,lt.nav,.25);vis(L.navT,lt.nav,.25);
  const st=t%1.2<.06||(t%1.2>.16&&t%1.2<.22);L.strobe.forEach(s=>vis(s,lt.strobe&&st,1));
  const bc=t%1.1<.14;L.beacon.forEach((s,i)=>vis(s,lt.beacon&&(i?(t+.55)%1.1<.14:bc),.8));
@@ -643,7 +643,7 @@ function buildCockpitPC12(plane,T){
  for(const x of[-.405,0,.405])box(.4,.23,.03,mBlack,pan,x,.07,.005);
  du('pfd1',-.5,.07,.19);du('nd1',-.31,.07,.19);du('ewd',-.095,.07,.19);du('sd',.095,.07,.19);du('nd2',.31,.07,.19);du('pfd2',.5,.07,.19);
  du('isis',-.52,-.13,.075,256);du('clock',.52,-.14,.06,128);du('gearind',.2,-.14,.065,128);
- const gl=new THREE.Group();gl.position.set(.3,-.15,.03);pan.add(gl);box(.012,.1,.012,mMetal,gl,0,-.05,0);const gh=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.03,16),PH(0xe8e8e8));gh.rotation.z=Math.PI/2;gh.position.y=-.1;gl.add(gh);ck.levers.gear=gl;ck.clk.push({mesh:gh,act:'gear'});
+ const gl=new THREE.Group();gl.position.set(.3,-.1,.03);gl.userData.y0=-.1;pan.add(gl);box(.012,.1,.012,mMetal,gl,0,-.05,0);const gh=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.03,16),PH(0xe8e8e8));gh.rotation.z=Math.PI/2;gh.position.y=-.1;gl.add(gh);ck.levers.gear=gl;ck.clk.push({mesh:gh,act:'gear'});
  const cap=box(1.1,.05,.3,mDark,g,0,.2,-4.28);cap.rotation.x=.1;
  const fcu=canvasTex(1024,96);const fm=new THREE.Mesh(new THREE.PlaneGeometry(.55,.052),new THREE.MeshBasicMaterial({map:fcu.t}));fm.position.set(0,.18,-4.12);fm.rotation.x=-.25;g.add(fm);ck.du.fcu=Object.assign(fcu,{mesh:fm});
  for(const s of[-1,1]){const mw=box(.04,.025,.01,PH(0x400000,{emissive:0}),g,s*.34,.19,-4.13),mc=box(.04,.025,.01,PH(0x403000,{emissive:0}),g,s*.34,.16,-4.13);(ck.lights.mw=ck.lights.mw||[]).push(mw);(ck.lights.mc=ck.lights.mc||[]).push(mc);ck.clk.push({mesh:mw,act:'master'},{mesh:mc,act:'master'})}
@@ -684,7 +684,7 @@ function buildCabinPC12(root,T){const ext=root.userData.ext,pg=root.userData.pg,
  const L={u,rows,aisles:[0],seats,floor:-.5*u,doorZ:2.55*u,eyeH:1.12,camZ:2.2*u};
  const sg=SEAT.clone();sg.scale(u*1.08,u,u);const sm=new THREE.InstancedMesh(sg,PH2(0xd9d2c2),seats.length),M4=new THREE.Matrix4();seats.forEach((s,i)=>{M4.makeTranslation(s.x,L.floor,s.z);sm.setMatrixAt(i,M4)});grp.add(sm);
  const pgm=PAX_SIT.clone();pgm.scale(u,u,u);const pm=new THREE.InstancedMesh(pgm,PH2(0xffffff),seats.length);for(let i=0;i<seats.length;i++)pm.setColorAt(i,new THREE.Color(SHIRTS[i%SHIRTS.length]));pm.count=0;grp.add(pm);
- root.userData.cabin={grp,L,seated:pm,occ:new Array(seats.length).fill(false)};return root.userData.cabin}
+ root.userData.cabin={grp,L,seated:pm,occ:new Array(seats.length).fill(false),lamp:pl,lampI:pl.intensity,strips:[]};return root.userData.cabin}
 
 /* pantallas táctiles (estilo controlador táctil) */
 function drawGTC(g,right){const W=512,H=816;g.fillStyle='#0b0d10';g.fillRect(0,0,W,H);if(!duOn()){return}
@@ -1158,7 +1158,7 @@ function buildCockpit(plane,T=TYPES.a320){
  if(A35){for(const k in A35L){const[x,y,ww,hh]=A35L[k];if(ww!==hh){const m=du2(k,x,y,ww,hh,k.startsWith('ois')?640:512);if(k.startsWith('mcdu'))ck.clk.push({mesh:m,act:'mcdu'})}else du(k,x,y,ww,k==='isis'?256:k==='clock'||k==='gearind'?128:512)}}
  else ['pfd1','nd1','ewd','sd','nd2','pfd2','isis','clock','gearind'].forEach((k,i)=>{const[x,y,sz]=DUL[i];du(k,x,y,sz,i>=6?(i===6?256:128):512)});
  const GLX=MD?.25:A35?.5:.3,GLY=MD?-.22:A35?-.22:0;box(.12,.24,.04,mDark,pan,GLX,GLY-.03,.01);
- const gl=new THREE.Group();gl.position.set(GLX,GLY,.04);pan.add(gl);box(.012,.13,.012,mMetal,gl,0,-.06,0);const gh=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.032,18),PH(0xe8e8e8));gh.rotation.z=Math.PI/2;gh.position.y=-.12;gl.add(gh);ck.levers.gear=gl;ck.clk.push({mesh:gh,act:'gear'});
+ const gl=new THREE.Group();gl.position.set(GLX,GLY,.04);gl.userData.y0=GLY;pan.add(gl);box(.012,.13,.012,mMetal,gl,0,-.06,0);const gh=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.032,18),PH(0xe8e8e8));gh.rotation.z=Math.PI/2;gh.position.y=-.12;gl.add(gh);ck.levers.gear=gl;ck.clk.push({mesh:gh,act:'gear'});
  if(!MD&&!A35)for(let i=0;i<3;i++)box(.035,.022,.02,PH(0x2b3036),pan,.255+i*.045,-.21,.012);
  // paneles de rodillas y bandeja
  for(const s of[-1,1]){const kp=box(.62,.4,.05,mPanel,g,s*.78,-.28,-16.38);kp.rotation.x=.12;box(.6,.015,.16,mDark,g,s*.78,-.07,-16.33)}
@@ -1166,7 +1166,7 @@ function buildCockpit(plane,T=TYPES.a320){
  box(2.42,.1,.44,mDark,g,0,.71,-16.63);box(2.42,.02,.46,PH(0x15181c),g,0,.765,-16.65);for(const s of[-1,1]){const e=box(.25,.1,.3,mDark,g,s*1.27,.69,-16.56);e.rotation.y=s*.5}
  const fcu=canvasTex(1024,96);const fm=new THREE.Mesh(new THREE.PlaneGeometry(1.0,.094),new THREE.MeshBasicMaterial({map:fcu.t}));fm.position.set(0,.705,-16.405);fm.rotation.x=-.12;g.add(fm);ck.du.fcu=Object.assign(fcu,{mesh:fm});
  for(const x of[-.405,-.195,.14,.38]){const k=new THREE.Mesh(new THREE.CylinderGeometry(.014,.016,.018,16),PH(0xdfe2e6));k.rotation.x=Math.PI/2-.12;k.position.set(x,.648,-16.4);g.add(k)}
- for(const s of[-1,1]){const ef=canvasTex(256,80);drawEFISpanel(ef.g,s);ef.t.needsUpdate=true;const em=new THREE.Mesh(new THREE.PlaneGeometry(.3,.094),new THREE.MeshBasicMaterial({map:ef.t}));em.position.set(s*.68,.705,-16.405);em.rotation.x=-.12;g.add(em);
+ for(const s of[-1,1]){const ef=canvasTex(256,80);drawEFISpanel(ef.g,s);ef.t.needsUpdate=true;const em=new THREE.Mesh(new THREE.PlaneGeometry(.3,.094),new THREE.MeshBasicMaterial({map:ef.t}));em.position.set(s*.68,.705,-16.405);em.rotation.x=-.12;g.add(em);(ck.efis=ck.efis||[]).push(em);
   for(const kx of[-.11,.1]){const k=new THREE.Mesh(new THREE.CylinderGeometry(.013,.015,.018,14),PH(0xdfe2e6));k.rotation.x=Math.PI/2-.12;k.position.set(s*.68+kx,.648,-16.4);g.add(k)}
   const mw=box(.05,.035,.012,PH(0x400000,{emissive:0x000000}),g,s*1.0,.725,-16.405),mc=box(.05,.035,.012,PH(0x403000,{emissive:0x000000}),g,s*1.0,.685,-16.405);
   (ck.lights.mw=ck.lights.mw||[]).push(mw);(ck.lights.mc=ck.lights.mc||[]).push(mc);ck.clk.push({mesh:mw,act:'master'},{mesh:mc,act:'master'})}
@@ -1252,18 +1252,19 @@ function updateCockpit(S,dt){
  if(!CK||!CK.g.visible)return;ckFrame++;const L=CK.levers;
  const ta=P.rev&&P.onGround?.6:lerp(.38,-.5,P.thr);L.thr.forEach(l=>l.rotation.x+=(ta-l.rotation.x)*Math.min(1,dt*10));
  L.flap.rotation.x=lerp(-.45,.45,P.flapT/4);L.sbk.rotation.x=lerp(-.3,.35,P.spoil);
- L.gear.position.y=P.gearT?-.02:.06;L.eng.forEach((k,i)=>k.rotation.x=P.eng[i]>0?-.5:.5);L.mode.rotation.y=P.engMode==='IGN'?-.8:0;L.pbrk.rotation.y=P.pbrk?Math.PI/2:0;
+ L.gear.position.y=(L.gear.userData.y0||0)+(P.gearT?-.02:.06);L.eng.forEach((k,i)=>k.rotation.x=P.eng[i]>0?-.5:.5);L.mode.rotation.y=P.engMode==='IGN'?-.8:0;L.pbrk.rotation.y=P.pbrk?Math.PI/2:0;
  if(CK.crew)CK.crew.visible=typeof CREW!=='undefined'&&CREW.mode!=='off';
  if(L.tiller)L.tiller.rotation.z=P.onGround?-inp.rud*1.2:0;
  CK.sticks.forEach(st=>{if(st.userData.wheel){st.rotation.x=inp.pin*.18;st.userData.wheel.rotation.z=inp.rin*1.1*(CK.wheelSign||1)}else{st.rotation.x=inp.pin*.3;st.rotation.z=-inp.rin*.3}});
  const pw=duOn(),mw=pw&&warnState.master==='r'&&performance.now()%600<380,mc=pw&&warnState.master==='a';
  CK.lights.mw.forEach(m=>m.material.emissive.setHex(mw?0xff2020:0));CK.lights.mc.forEach(m=>m.material.emissive.setHex(mc?0xffaa00:0));
- CK.lights.dome.intensity=!pw?.03:TOD==='night'?.55:TOD==='dusk'?.35:.15;
+ CK.lights.dome.intensity=!pw?0:TOD==='night'?.55:TOD==='dusk'?.35:.15;
  const D=CK.du,dd=(du,f,bat)=>{drawDU(du.g,512,c=>duGate(c,272,262,()=>f(c),bat));du.t.needsUpdate=true};
  if(ckFrame%2===0){dd(D.pfd1,c=>pfd(c,S));dd(D.nd1,c=>nd(c,S))}else{dd(D.ewd,c=>ewd(c,S));dd(D.sd,c=>sd(c,S))}
  if(ckFrame%4===1){dd(D.pfd2,c=>pfd(c,S));dd(D.nd2,c=>nd(c,S))}
  if(ckFrame%4===3){if(hasBat())drawISIS(D.isis.g,S);else{D.isis.g.fillStyle='#000';D.isis.g.fillRect(0,0,256,256)}D.isis.t.needsUpdate=true;
-  if(hasBat())drawClock(D.clock.g);else{D.clock.g.fillStyle='#111';D.clock.g.fillRect(0,0,128,128)}D.clock.t.needsUpdate=true;drawGearInd(D.gearind.g);D.gearind.t.needsUpdate=true;
+  if(hasBat())drawClock(D.clock.g);else{D.clock.g.fillStyle='#111';D.clock.g.fillRect(0,0,128,128)}D.clock.t.needsUpdate=true;if(pw)drawGearInd(D.gearind.g);else{D.gearind.g.fillStyle='#111';D.gearind.g.fillRect(0,0,128,128)}D.gearind.t.needsUpdate=true;
+  {const k=pw?1:TOD==='day'?.72:TOD==='dusk'?.32:.1;for(const m of[D.fcu&&D.fcu.mesh,...(CK.efis||[])])if(m)m.material.color.setScalar(k)}
   if(pw&&P.selfT<=0)drawFCU(D.fcu.g);else{D.fcu.g.fillStyle='#3e454e';D.fcu.g.fillRect(0,0,1024,96);for(const x of[20,230,560,800]){D.fcu.g.fillStyle='#050505';D.fcu.g.fillRect(x,30,x<500?150:190,46)}}D.fcu.t.needsUpdate=true}
  if(ckFrame%6===0||MCDU.dirty){for(const k of['mcdu1','mcdu2']){if(ACT&&ACT.prop)drawGTC(D[k].g,k==='mcdu2');else if(D[k].land){if(duOn())drawMCDUScreen(D[k].g,0,0,D[k].c.width,D[k].c.height);else{D[k].g.fillStyle='#000';D[k].g.fillRect(0,0,D[k].c.width,D[k].c.height)}}else drawMCDU3D(D[k].g);D[k].t.needsUpdate=true}MCDU.dirty=false}
  if(D.ois1&&ckFrame%24===7){for(const k of['ois1','ois2'])drawOIS(D[k],k==='ois2')}
@@ -2272,7 +2273,7 @@ function buildCabin(root,T){if(T.key==='pc12')return buildCabinPC12(root,T);cons
  // bins y techo
  for(const sd of[-1,1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.55*u,.42*u,zt-zf-2),PH2(0xf4f5f7,{emissive:0x55585c}));b.position.set(sd*1.42,L.floor+1.7*u+.5,(zf+zt)/2);b.rotation.z=sd*-.35;grp.add(b)}
  if(T.key!=='a320'){const b=new THREE.Mesh(new THREE.BoxGeometry(1.3*u,.35*u,zt-zf-4),PH2(0xf4f5f7));b.position.set(0,L.floor+2.05*u,(zf+zt)/2);grp.add(b)}
- for(const sd of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.04,.03,zt-zf-2),new THREE.MeshBasicMaterial({color:0xfff2d0}));l.position.set(sd*.75,L.floor+2.15*u+.1,(zf+zt)/2);grp.add(l)}
+ const strips=[];for(const sd of[-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.04,.03,zt-zf-2),new THREE.MeshBasicMaterial({color:0xfff2d0}));l.position.set(sd*.75,L.floor+2.15*u+.1,(zf+zt)/2);grp.add(l);strips.push(l)}
  const pl=new THREE.PointLight(0xfff2dd,.9,30);pl.position.set(0,L.floor+1.9,(zf+zt)/2);grp.add(pl);
  // tabique de la cocina delantera
  const gal=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.9*u,.1),PH2(0xd8dde2));gal.position.set(0,L.floor+.95*u,L.rows[0]-1.1*u);grp.add(gal);
@@ -2281,7 +2282,7 @@ function buildCabin(root,T){if(T.key==='pc12')return buildCabinPC12(root,T);cons
  L.seats.forEach((s,i)=>{M4.makeTranslation(s.x,L.floor,s.z);sm.setMatrixAt(i,M4)});grp.add(sm);
  // pasajeros sentados
  const pg=PAX_SIT.clone();pg.scale(u,u,u);const pm=new THREE.InstancedMesh(pg,PH2(0xffffff),L.seats.length);for(let i=0;i<L.seats.length;i++)pm.setColorAt(i,new THREE.Color(SHIRTS[i%SHIRTS.length]));pm.count=0;grp.add(pm);
- root.userData.cabin={grp,L,seated:pm,occ:new Array(L.seats.length).fill(false)};return root.userData.cabin}
+ root.userData.cabin={grp,L,seated:pm,occ:new Array(L.seats.length).fill(false),lamp:pl,lampI:pl.intensity,strips};return root.userData.cabin}
 
 /* --- caminantes (en el mundo) --- */
 const PAX={wk:null,list:[],mode:'',total:0,boarded:0,spawnT:0,queue:[],cab:null,gate:null,rate:1};
@@ -3015,6 +3016,7 @@ function readInput(dt){
  if((K.ShiftLeft||K.ControlLeft)&&AP.athr&&!P.onGround){AP.athr=false;SND.chime();toast('A/THR OFF (moviste las palancas)',1500)}
  P.brake=!!K.KeyB;P.rev=!!K.KeyR;
  let gp=null;if(!GP_OFF&&navigator.getGamepads){try{gp=[...navigator.getGamepads()].find(g=>g&&g.connected)||null}catch(e){GP_OFF=true}}
+ if(gp&&typeof padFlight==='function'){padFlight(gp,dt);gp=null}
  if(gp){const dz=v=>Math.abs(v)<.08?0:v,a0=dz(gp.axes[0]||0),a1=dz(gp.axes[1]||0),a2=dz(gp.axes[2]||0);if(a0)inp.rin=a0;if(a1)inp.pin=a1;if(a2)inp.rud=a2;
   const b=i=>gp.buttons[i]?gp.buttons[i].value:0,pr=i=>b(i)>.5&&!(gpPrev[i]>.5);P.thr=clamp(P.thr+(b(7)-b(6))*.4*dt,0,1);if(b(0)>.5)P.brake=true;if(b(5)>.5)P.rev=true;
   if(pr(2))onKey({code:'KeyF',key:'f'});if(pr(3))onKey({code:'KeyG',key:'g'});if(pr(8))onKey({code:'KeyC',key:'c'});if(pr(9))onKey({code:'KeyP',key:'p'});if(pr(4))onKey({code:'Space',key:' '});if(pr(1))onKey({code:'KeyZ',key:'z'});
@@ -3079,6 +3081,9 @@ function buildUI(){setTimeout(()=>{pmInit();rpInit()},0);
  $('#apdx').addEventListener('click',()=>showAPD(false));planUI();
  $('#retry').addEventListener('click',()=>start(scen));$('#tomenu').addEventListener('click',toMenu)}
 function showTab(t){if(t==='radio')setTimeout(renderAtc,0);if(t==='listas')setTimeout(renderChecklists,0);document.querySelectorAll('#panel .tab').forEach(x=>x.hidden=x.id!=='t_'+t);document.querySelectorAll('#panel .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+/* luces de la cabina de pasajeros: dependen del interruptor CABIN y de que haya energía */
+function powerLights(){const pw=P.powered!==false,C=plane&&plane.userData.cabin;
+ if(C&&C.lamp){const on=pw&&LIGHTS.cabin;C.lamp.intensity=on?C.lampI:0;for(const s of C.strips)s.visible=on}}
 function syncPanel(){document.querySelectorAll('#panel [data-l]').forEach(b=>b.classList.toggle('on',!!LIGHTS[b.dataset.l]));
  const st={mode:P.engMode==='IGN',jet:P.gate&&P.gate.jw.tgt===1,svc:!!P.svc,push:!!P.push,pbrk:P.pbrk,apu:P.apu,e1:P.eng&&P.eng[0]>0,e2:P.eng&&P.eng[1]>0,e3:P.eng&&P.eng[2]>0,abrk:P.abrk>0,board:PAX.mode==='board',deboard:PAX.mode==='deboard',apd:!$('#apd').hidden,crew:CREW.mode!=='off'};const pi=$('#paxinfo');if(pi)pi.textContent=`Pasajeros a bordo: ${paxOnBoard()}${PAX.mode?' · '+(PAX.mode==='board'?'embarcando':'desembarcando')+'…':''} · Tripulación: ${CREW_N[CREW.mode]}`;
  document.querySelectorAll('#panel .tri').forEach(b=>b.hidden=!(ACT&&ACT.tri));{const b2=document.querySelector('#panel [data-g="e2"]');if(b2)b2.textContent=ACT&&ACT.tri?'Motor 2 (cola)':'Motor 2'}{const sg=!!(ACT&&ACT.single);for(const k of['apu','e2']){const b=document.querySelector('#panel [data-g="'+k+'"]');if(b)b.hidden=sg}const b1=document.querySelector('#panel [data-g="e1"]');if(b1)b1.textContent=sg?'Motor':'Motor 1'}document.querySelectorAll('#panel [data-g]').forEach(b=>{b.classList.toggle('on',!!st[b.dataset.g]);if(b.dataset.g==='abrk')b.textContent='Autofreno '+['OFF','LO','MED','MAX'][P.abrk||0]});
@@ -3176,7 +3181,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(P.gate&&!P.push&&Math.hypot(P.pos.x-P.gate.x,P.pos.z-P.gate.z)>40)P.gate=null;
   plane.position.copy(P.pos);plane.quaternion.copy(P.q);
   E.setFromQuaternion(P.q,'YXZ');
-  animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,n1:P.n1||0,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
+  powerLights();animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,n1:P.n1||0,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
   const gy=gAt(P.pos.x,P.pos.z),agl=P.pos.y-GH-gy;
   updPapi();updCam(dt,S);updateCockpit(S,dt);SND.update(S);if(frameN%10===0){updFCU();syncPanel()}
   if(!$('#mcdu').hidden&&(MCDU.dirty||frameN%10===0)){const mg=$('#mcs').getContext('2d');drawMCDUScreen(mg,0,0,480,300);MCDU.dirty=true}
