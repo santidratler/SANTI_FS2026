@@ -498,7 +498,7 @@ function animA320(root,A,dt,t){
  for(const m of P.ail){const s=Math.sign(m.userData.piv.x);m.quaternion.setFromAxisAngle(m.userData.axis,s*(-s*A.ail)*20*D2R)}
  for(const m of P.spoil){const s=Math.sign(m.userData.piv.x),a=Math.max(A.spoil,s>0?A.ail*.6:-A.ail*.6,0);m.visible=a>.02;m.quaternion.setFromAxisAngle(m.userData.axis,-s*a*45*D2R)}
  for(const m of P.elev){const s=Math.sign(m.userData.piv.x);m.quaternion.setFromAxisAngle(m.userData.axis,s*-A.elev*18*D2R)}
- if(P.rud)P.rud.quaternion.setFromAxisAngle(P.rud.userData.axis,-A.rud*22*D2R);
+ if(P.rud)P.rud.quaternion.setFromAxisAngle(P.rud.userData.axis,A.rud*22*D2R);
  const g=A.gear,gv=g>.12;P.mg.forEach((pv,i)=>{const s=i?-1:1;pv.rotation.z=-s*(1-g)*Math.PI/2*1.02;pv.visible=gv});if(P.ng){P.ng.rotation.x=(1-g)*Math.PI/2;P.ng.visible=gv}if(P.propDisc)P.propDisc.visible=A.n1>.33;if(P.cg){P.cg.rotation.x=-(1-g)*Math.PI/2;P.cg.visible=gv}
  const tr=g>.02&&g<.98||A.gearT!==undefined&&Math.abs(A.gearT-g)>.01;P.bayDoors.forEach(d=>{d.rotation.z=-d.userData.s*(tr?1.4:0)});
  P.wheels.forEach(w=>{w.rotation.x+=A.wheelSpd*dt/.5});P.bogies.forEach(b=>{b.rotation.x+=((A.tilt||0)*.42-b.rotation.x)*Math.min(1,dt*3)});
@@ -1448,6 +1448,11 @@ function nd(c,S){
  for(const r of RWY){const a=toS(r.cx-r.dx*r.len/2,r.cz-r.dz*r.len/2),b=toS(r.cx+r.dx*r.len/2,r.cz+r.dz*r.len/2);c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();const m=toS(r.cx,r.cz);txt(c,r.code,m[0]+9,m[1]-9,MAG,9,'left',true)}
  if(ROUTE){const W=ROUTE.wps;c.lineWidth=2;for(let i=Math.max(1,ROUTE.active);i<W.length;i++){const a=i===ROUTE.active?toS(P.pos.x,P.pos.z):toS(W[i-1].x,W[i-1].z),b=toS(W[i].x,W[i].z);c.strokeStyle=GRN;c.setLineDash(i===ROUTE.active&&AP.lat!=='NAV'?[5,4]:[]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);
   for(let i=Math.max(0,ROUTE.active);i<W.length;i++){const w=W[i],[x,y]=toS(w.x,w.z),col=i===ROUTE.active?WHT:GRN;c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();c.moveTo(x,y-5);c.lineTo(x+5,y);c.lineTo(x,y+5);c.lineTo(x-5,y);c.closePath();c.stroke();txt(c,w.id,x+8,y-7,col,9,'left',true);if(w.altC)txt(c,w.altC,x+8,y+5,MAG,8,'left')}}
+ if(MCDU.hold.fix&&MCDU.hold.crs!==null){// circuito de espera (verde si está activo, punteado si solo está cargado)
+  const H=MCDU.hold,cr=H.crs*D2R,ix=Math.sin(cr),iz=-Math.cos(cr),dr=H.dir==='L'?-1:1,rx=Math.cos(cr)*dr,rz=Math.sin(cr)*dr,R=3300,Lg=Math.max(5000,Math.max(80,P.vel.length())*H.leg*60),pts=[];
+  const F={x:H.x,z:H.z},A={x:F.x-ix*Lg,z:F.z-iz*Lg};pts.push(A,F);for(let k=1;k<=12;k++){const a=k/12*Math.PI;pts.push({x:F.x+rx*R+ix*R*Math.sin(a)-rx*R*Math.cos(a),z:F.z+rz*R+iz*R*Math.sin(a)-rz*R*Math.cos(a)})}
+  pts.push({x:A.x+rx*2*R,z:A.z+rz*2*R});for(let k=1;k<=12;k++){const a=k/12*Math.PI;pts.push({x:A.x+rx*R-ix*R*Math.sin(a)+rx*R*Math.cos(a),z:A.z+rz*R-iz*R*Math.sin(a)+rz*R*Math.cos(a)})}
+  c.strokeStyle=AP.lat==='HOLD'?GRN:CYA;c.lineWidth=2;c.setLineDash(AP.lat==='HOLD'?[]:[6,4]);c.beginPath();pts.forEach(p=>{const[x,y]=toS(p.x,p.z);c.lineTo(x,y)});c.stroke();c.setLineDash([]);const[fx,fy]=toS(F.x,F.z);txt(c,'HOLD '+H.fix,fx+8,fy+12,c.strokeStyle,9,'left',true)}
  for(const t of TCAS.list){if(t.r>ndRange*NM*1.05)continue;const[x,y]=toS(t.x,t.z),lev=t.lev,col=lev===3?RED:lev===2?AMB:CYA;c.fillStyle=col;c.strokeStyle=col;c.lineWidth=1.5;
   if(lev===3)c.fillRect(x-4,y-4,8,8);else if(lev===2){c.beginPath();c.arc(x,y,4.5,0,7);c.fill()}else{c.beginPath();c.moveTo(x,y-5);c.lineTo(x+5,y);c.lineTo(x,y+5);c.lineTo(x-5,y);c.closePath();lev===1?c.fill():c.stroke()}
   const ra=Math.round(t.dalt/100);txt(c,(ra>=0?'+':'-')+String(Math.abs(ra)).padStart(2,'0'),x,ra>=0?y-11:y+11,col,9);if(Math.abs(t.vs)>500)txt(c,t.vs>0?'↑':'↓',x+9,y,col,10,'left')}
@@ -1475,7 +1480,7 @@ function drawFCU(g){g.fillStyle='#3e454e';g.fillRect(0,0,1024,96);g.fillStyle='#
  btn(400,'LOC',AP.loc);btn(465,'AP1',AP.ap1);btn(400,'',0);btn(465,'',0);btn(180,'',0);btn(250,'A/THR',AP.athr);btn(980-60,'APPR',AP.appr)}
 function drawEFISpanel(g,s){g.fillStyle='#3e454e';g.fillRect(0,0,256,80);txt(g,'QNH',40,14,'#ddd',12);txt(g,'1013',40,40,'#ffa526',18,'center',true);['CSTR','WPT','VOR','NDB','ARPT'].forEach((l,i)=>{g.fillStyle='#2b3138';g.fillRect(90+i*32,10,28,20);txt(g,l,104+i*32,40,'#ddd',8)});txt(g,'ROSE NAV',180,62,'#ddd',10);g.strokeStyle='#777';g.beginPath();g.arc(120,62,10,0,7);g.stroke()}
 /* ---------- MCDU ---------- */
-const MCDU={page:'INIT',scroll:0,sp:'',msg:'',dirty:true,from:'SAIG',to:'SAIN',flt:'IAR320',crz:100,perfPhase:'TO',dir:false};
+const MCDU={page:'INIT',scroll:0,sp:'',msg:'',dirty:true,from:'SAIG',to:'SAIN',flt:'IAR320',crz:100,perfPhase:'TO',dir:false,hold:{fix:'',x:0,z:0,crs:null,dir:'R',leg:1,alt:null}};
 let ROUTE=null;
 const PERF={v1:0,vr:0,v2:0,vapp:0};
 function calcPerf(){const vs=f=>Math.sqrt(2*(ACT&&ACT.prop?MASS+P.fuel*.5:MASS+P.fuel-6000)*G/(1.225*WAREA*(.25+ipA([0,.45,.62,.78,.98],f)+5*(15+ipA([0,3,3.5,4,4.5],f))*D2R)))*KT;
@@ -1497,6 +1502,10 @@ function mcduPage(){const M=MCDU,L=[],R=[],e=()=>[['',''],['',''],['',''],['',''
   if(ROUTE){const w=ROUTE.wps[ROUTE.active];if(w){l[1]=['TO',w.id,WHT];r[1]=['DIST',(Math.hypot(w.x-P.pos.x,w.z-P.pos.z)/NM).toFixed(1)+'NM',GRN]}const a=aptByCode(ROUTE.to);l[2]=['DEST',ROUTE.to,WHT];r[2]=['DIST',(Math.hypot(a.cx-P.pos.x,a.cz-P.pos.z)/NM).toFixed(1)+'NM',GRN]}
   l[4]=['REQUIRED ACCUR ESTIMATED','0.30NM  HIGH  0.05NM',GRN];l[5]=['','GPS PRIMARY',GRN]}
  else if(M.page==='RAD'){t='RADIO NAV';l[0]=['VOR1/FREQ','[ ]/[  .  ]',CYA];r[0]=['FREQ/VOR2','[  .  ]/[ ]',CYA];const ae=NAVR.f?ilsByFreq(NAVR.f):null;l[2]=['ILS /FREQ',NAVR.f?(ae?ae.ident:'----')+'/'+NAVR.f:'[    ]/[   .  ]',NAVR.f?MAG:CYA];l[3]=['CRS',ae?String(ae.hdg).padStart(3,'0'):'---',MAG];l[4]=['ADF1/FREQ','[ ]/[    .]',CYA]}
+ else if(M.page==='HOLD'){const H=M.hold;t=AP.lat==='HOLD'?'HOLD  ACTIVA':'HOLD';
+  l[0]=['FIX',H.fix||'[     ]',H.fix?GRN:AMB];l[1]=['RUMBO ACERC',H.crs!==null?String(Math.round(H.crs)).padStart(3,'0')+'°':'[   ]°',CYA];l[2]=['VIRAJES',H.dir==='L'?'IZQ (L)':'DER (R)',CYA];l[3]=['TRAMO',H.leg.toFixed(1)+' MIN',CYA];
+  r[0]=['ALT',H.alt!==null?altFmt(H.alt):'[     ]',CYA];if(ATC.hold)r[1]=['ATC','ESPERA PEDIDA',GRN];if(AP.lat==='HOLD'&&AP.hold)r[2]=['ESTADO',{entry:'A FIX',turnOut:'VIRAJE',outbound:'ALEJAMIENTO',turnIn:'VIRAJE',inbound:'ACERCAMIENTO'}[AP.hold.st]||'',GRN];
+  r[5]=['',AP.lat==='HOLD'?'SALIR ESPERA*':'ACTIVAR*',AMB];l[5]=['','<F-PLN',WHT]}
  else if(M.page==='DATA'){t='DATA INDEX';l[0]=['','<POSITION MONITOR',WHT];l[1]=['','<IRS MONITOR',WHT];l[2]=['','<GPS MONITOR',WHT];r[0]=['','WAYPOINTS>',WHT];r[1]=['','RUNWAYS>',WHT];r[5]=['','MAPA DE RUTA>',CYA]}
  return{t,l,r}}
 function mcduLSK(side,i){const M=MCDU,sp=M.sp.trim();M.dirty=true;
@@ -1508,9 +1517,17 @@ function mcduLSK(side,i){const M=MCDU,sp=M.sp.trim();M.dirty=true;
   if(side==='L'&&ROUTE&&i<5){const k=M.scroll+i;if(ROUTE.wps[k]&&(M.page==='DIR'||M.dir)){ROUTE.active=k;ROUTE.dirFrom={x:P.pos.x,z:P.pos.z};M.page='FPLN';M.dir=false;mcduMsg('DIR TO '+ROUTE.wps[k].id)}}}
  else if(M.page==='PERF'){if(side==='R'&&i===5)M.perfPhase=M.perfPhase==='TO'?'APPR':'TO'}
  else if(M.page==='RAD'){if(side==='L'&&i===2&&sp){if(tuneILS(sp,'player'))M.sp='';else mcduMsg('FORMAT ERROR')}}
- else if(M.page==='DATA'){if(side==='R'&&i===5)showRouteMap(true)}}
+ else if(M.page==='DATA'){if(side==='R'&&i===5)showRouteMap(true)}
+ else if(M.page==='HOLD'){const H=M.hold;
+  if(side==='L'&&i===0&&sp){if(sp==='PPOS'){H.fix='PPOS';H.x=P.pos.x;H.z=P.pos.z;if(H.crs===null)H.crs=deg360(SNAP.trk)}else{const w=navFind(sp);if(!w)return mcduMsg('NOT IN DATA BASE');H.fix=w.id;H.x=w.x;H.z=w.z;H.crs=w.end?w.end.hdg:deg360(Math.atan2(w.x-P.pos.x,-(w.z-P.pos.z)))}M.sp=''}
+  else if(side==='L'&&i===1&&sp){const v=+sp;if(isNaN(v)||v<0||v>360)return mcduMsg('FORMAT ERROR');H.crs=v%360;M.sp=''}
+  else if(side==='L'&&i===2){if(sp==='L'||sp==='R')H.dir=sp;else H.dir=H.dir==='R'?'L':'R';M.sp=''}
+  else if(side==='L'&&i===3&&sp){const v=+sp;if(isNaN(v)||v<.5||v>5)return mcduMsg('FORMAT ERROR');H.leg=v;M.sp=''}
+  else if(side==='L'&&i===5){M.page='FPLN'}
+  else if(side==='R'&&i===0&&sp){const m=sp.match(/^(FL)?(\d{2,5})$/);if(!m)return mcduMsg('FORMAT ERROR');let v=+m[2];if(m[1]||v<1000)v*=100;H.alt=v;AP.alt=v;M.sp=''}
+  else if(side==='R'&&i===5){if(AP.lat==='HOLD'){holdExit();mcduMsg('ESPERA TERMINADA')}else if(!H.fix)mcduMsg('FALTA EL FIX');else{holdActivate();mcduMsg(AP.ap1?'ESPERA ACTIVA':'CONECTA EL AP (Z)')}}}}
 function mcduKey(k){const M=MCDU;M.dirty=true;
- const pg={INIT:'INIT','F-PLN':'FPLN',PERF:'PERF',PROG:'PROG','RAD NAV':'RAD',DATA:'DATA',DIR:'DIR'};
+ const pg={INIT:'INIT','F-PLN':'FPLN',PERF:'PERF',PROG:'PROG','RAD NAV':'RAD',DATA:'DATA',DIR:'DIR',HOLD:'HOLD'};
  if(pg[k]){M.page=pg[k];M.scroll=ROUTE&&pg[k]==='DIR'?ROUTE.active:0;if(k==='F-PLN'&&ROUTE)M.scroll=Math.max(0,ROUTE.active-1);return}
  if(k==='AIRPORT'&&ROUTE){M.page='FPLN';M.scroll=Math.max(0,ROUTE.wps.length-5);return}
  if(k==='↑'||k==='↓'){if(ROUTE)M.scroll=clamp(M.scroll+(k==='↓'?1:-1),0,Math.max(0,ROUTE.wps.length-1));return}
@@ -1521,7 +1538,7 @@ function drawMCDUScreen(g,x,y,w,h){const cw=w/24,rh=h/14;g.fillStyle='#000';g.fi
  const put=(t,row,col,al,sm)=>{if(!t&&t!==0)return;g.font=`${sm?small:big}px ${MONO}`;g.fillStyle=col;g.textAlign=al==='R'?'right':al==='C'?'center':'left';g.textBaseline='middle';g.fillText(String(t),al==='R'?x+w-cw*.5:al==='C'?x+w/2:x+cw*.5,y+rh*(row+.55))};
  put(pg.t,0,WHT,'C');for(let i=0;i<6;i++){put(pg.l[i][0],1+2*i,WHT,'L',1);put(pg.l[i][1],2+2*i,pg.l[i][2]||WHT,'L');put(pg.r[i][0],1+2*i,WHT,'R',1);put(pg.r[i][1],2+2*i,pg.r[i][2]||WHT,'R')}
  put(MCDU.msg||MCDU.sp,13,MCDU.msg?AMB:WHT,'L')}
-const MCDU_KEYS=[['DIR','PROG','PERF','INIT','DATA',''],['F-PLN','RAD NAV','FUEL PRED','SEC F-PLN','ATC COMM','MCDU MENU'],['AIRPORT','','','','',''],['←','↑','','','',''],['→','↓','','','','']];
+const MCDU_KEYS=[['DIR','PROG','PERF','INIT','DATA','HOLD'],['F-PLN','RAD NAV','FUEL PRED','SEC F-PLN','ATC COMM','MCDU MENU'],['AIRPORT','','','','',''],['←','↑','','','',''],['→','↓','','','','']];
 let MCDU_BASE=null;
 function drawMCDU3D(g){const W=512,H=816;
  if(!MCDU_BASE){MCDU_BASE=document.createElement('canvas');MCDU_BASE.width=W;MCDU_BASE.height=H;const b=MCDU_BASE.getContext('2d');b.fillStyle='#4a525c';b.fillRect(0,0,W,H);
@@ -1704,6 +1721,7 @@ function apUpdate(dt,S){
   if(AP.lat==='NAV'&&ROUTE&&ROUTE.wps[ROUTE.active]){const w=ROUTE.wps[ROUTE.active],p=ROUTE.dirFrom||ROUTE.wps[Math.max(0,ROUTE.active-1)],crs=Math.atan2(w.x-p.x,-(w.z-p.z));
    const lx=Math.sin(crs),lz=-Math.cos(crs),xte=(P.pos.x-p.x)*(-lz)+(P.pos.z-p.z)*lx;trkT=crs-clamp(xte/NM*.55,-.6,.6)}
   else if(AP.lat==='NAV'&&!ROUTE)AP.lat='HDG';
+  if(AP.lat==='HOLD')trkT=AP.hold?holdTrack(S,dt):trkT;
   if(AP.lat==='LOC'&&il){const crs=il.e.hdg*D2R;trkT=crs-clamp(il.cross/600,-.5,.5)}
   AP.bankT=clamp(wrap(trkT-S.trk)*2.2,-25*D2R,25*D2R);
   // vertical
@@ -1936,7 +1954,7 @@ function updateFlows(dt,t){
   if(fl.state==='off'){fl.vis=false;fl.timer-=dt;if(fl.timer<=0){if(rwyFreeForAI(fl.r)&&!FLOWS.some(o=>o!==fl&&o.r===fl.r&&(o.state==='arr'||flowOnRwy(o)))){fl.state='arr';fl.seg=0;fl.f=0;atcSay(fl.r,`${fl.cs}, Torre ${fl.r.name}, pista ${fl.r.ends[0]}, viento ${WIND[fl.r.code]||'calmo'}, autorizado a aterrizar.`,`${fl.sp}, torre ${fl.r.name}, pista ${spell(fl.r.ends[0])}, autorizado a aterrizar.`)}else fl.timer=8}}
   else if(fl.state==='hold'){fl.timer-=dt;if(fl.timer<=0&&rwyFreeForAI(fl.r)&&!FLOWS.some(o=>o!==fl&&o.r===fl.r&&(flowOnRwy(o)||flowFinal(o,12000)||o.state==='dep'))){fl.state='dep';fl.seg=0;fl.f=0;atcSay(fl.r,`${fl.cs}, pista ${fl.depE}, viento ${WIND[fl.r.code]||'calmo'}, autorizado a despegar.`,`${fl.sp}, pista ${spell(fl.depE)}, autorizado a despegar.`)}else if(fl.timer<=0)fl.timer=4}
   if(fl.state==='arr'||fl.state==='dep'){const L=fl.state==='arr'?fl.ARR:fl.DEP,a=flowPt(fl,L[fl.seg]),b=flowPt(fl,L[fl.seg+1]),len=Math.max(1,Math.hypot(b.x-a.x,b.z-a.z));
-   const v=Math.max(b.v===0?1.2:2,lerp(a.v,b.v,fl.f));fl.f+=v*dt/len;
+   let v=Math.max(b.v===0?1.2:2,lerp(a.v,b.v,fl.f));if(v<16&&fl.x!==undefined){const y=aiYield(fl.x,fl.z,fl.h,fl.T);if(y===2)v=0;else if(y===1)v=Math.min(v,2)}fl.f+=v*dt/len;
    if(fl.f>=1){fl.f=0;fl.seg++;if(fl.seg>=L.length-1){if(fl.state==='arr'){fl.state='hold';fl.timer=25+Math.random()*30;fl.seg=L.length-2;fl.f=1}else{fl.state='off';fl.timer=40+Math.random()*50;fl.vis=false}}}
    if(fl.state==='arr'||fl.state==='dep'||fl.state==='hold'){const L2=fl.state==='dep'?fl.DEP:fl.ARR,A=flowPt(fl,L2[fl.seg]),B=flowPt(fl,L2[fl.seg+1]),f=Math.min(1,fl.f),ny=lerp(A.y,B.y,f);
     fl.vy=(ny-fl.y)/Math.max(dt,1e-3);fl.x=lerp(A.x,B.x,f);fl.z=lerp(A.z,B.z,f);fl.y=ny;if(Math.hypot(B.x-A.x,B.z-A.z)>1)fl.h=Math.atan2(B.x-A.x,-(B.z-A.z));fl.spd=v;fl.vis=true}}
@@ -1971,7 +1989,7 @@ function atcRequest(kind){SND.click();const n=nearestApt(),r=n.r,me=CS(),sp=CSsp
   if(rwyBusyForPlayer(r)){ATC.pending='takeoff';return tw('mantenga posición, tráfico en final.')}ATC.clr.takeoff=true;return tw(`viento ${WIND[r.code]}, pista ${e.name}, autorizado a despegar.`,`viento ${WIND[r.code]}, pista ${spell(e.name)}, autorizado a despegar.`)}
  if(kind==='land'){pilotSay(`Torre ${r.name}, ${me} en aproximación.`);if(P.onGround)return tw('usted está en tierra.');if(n.d>45000)return tw('no lo tengo en contacto, llame más cerca.');
   const e=ROUTE&&ROUTE.to===r.code?ROUTE.arr:(ils(SNAP.hdg)||{e:ENDS.find(x=>x.r===r)}).e;ATC.end=e;ATC.rwy=r;
-  if(FLOWS.some(f=>f.r===r&&(flowOnRwy(f)||f.state==='dep'))){ATC.pending='land';return tw(`continúe aproximación pista ${e.name}, número dos, tráfico despegando.`,`continúe aproximación pista ${spell(e.name)}, número dos.`)}
+  if(FLOWS.some(f=>f.r===r&&(flowOnRwy(f)||f.state==='dep'))){ATC.pending='land';if(atcHoldAuto(r,e))return;return tw(`continúe aproximación pista ${e.name}, número dos, tráfico despegando.`,`continúe aproximación pista ${spell(e.name)}, número dos.`)}
   ATC.clr.land=true;return tw(`pista ${e.name}, viento ${WIND[r.code]}, autorizado a aterrizar.`,`pista ${spell(e.name)}, viento ${WIND[r.code]}, autorizado a aterrizar.`)}
  if(kind==='vacate'){pilotSay(`${me}, pista libre.`);if(!P.onGround)return tw('negativo, está en el aire.');ATC.clr.land=false;ATC.said.vac=true;const g=pickStand(r);
   if(g){CREW.gr=g;const res=taxiPath(r,toLocal(r,P.pos.x,P.pos.z),{type:'gate',gate:g,off:18.8-noseDist()});setPlayerRoute(r,res,'Rodaje a '+gateName(g))}
@@ -2206,7 +2224,7 @@ function moveGround(a,dt){const p=a.path;if(!p||a.seg>=p.length-1){if(a.state===
   need=19*(a.T.k+b.T.k)*(a.T.st?1.15:1)+18;if(al>0&&al<need+45&&cr<28){
   // si se bloquean mutuamente (de frente o cruzados), pasa el de número más bajo
   const bx=Math.sin(b.h),bz=-Math.cos(b.h),bal=-dx*bx-dz*bz,bcr=Math.abs(-dx*bz+dz*bx),mutual=bal>0&&bal<70&&bcr<25&&b.state!=='hold';if(mutual&&a.i<b.i)continue;if(b.state==='hold'&&a.state==='taxiIn')continue;tv=Math.min(tv,al<need?0:al<need+20?1.2:2.5)}}
- if(P.onGround){const dx=P.pos.x-a.x,dz=P.pos.z-a.z,al=dx*fx+dz*fz,cr=Math.abs(dx*fz-dz*fx);if(al>0&&al<80&&cr<30)tv=Math.min(tv,al<50?0:2)}
+ {const y=aiYield(a.x,a.z,a.h,a.T);if(y===2)tv=0;else if(y===1)tv=Math.min(tv,2)}
  a.v+=clamp(tv-a.v,-2.5*dt,1.2*dt);a.f+=a.v*dt/len;if(a.f>=1){a.f=0;a.seg++}
  const A2=p[Math.min(a.seg,p.length-1)],B2=p[Math.min(a.seg+1,p.length-1)],f=a.f;a.x=lerp(A2.x,B2.x,f);a.z=lerp(A2.z,B2.z,f);a.y=AIP.r.elev+a.T.GH;
  if(Math.hypot(B2.x-A2.x,B2.z-A2.z)>.5){const th=Math.atan2(B2.x-A2.x,-(B2.z-A2.z));a.h+=wrap(th-a.h)*Math.min(1,dt*2.2)}a.spd=a.v;a.vy=0;a.air=false;a.pitch=0;a.vis=true}
@@ -2224,7 +2242,7 @@ function intlATC(kind){const r=AIP.r,R2=R2of(r),me=CS(),sp=CSsp(),tw=(t,s)=>atcS
   if(n>1||mainBusy()||AIP.t-AIP.lastDep<50)tw(`número ${n} para la salida, mantenga posición antes de la pista ${r.ends[0]}.`,`número ${n} para la salida, mantenga posición.`);return true}
  if(kind==='land'&&ACT&&ACT.prop){pilotSay(`Aurora, ${me}, en aproximación.`);tw('negativo, Aurora Internacional no acepta aviación general. Diríjase a Playa Linda o a Isla Grande.');return true}
  if(kind==='land'){pilotSay(`Aurora, ${me}, en aproximación.`);const ahead=AIP.list.filter(a=>a.state==='arr'&&a.seg<=2).length;ATC.end=ENDS.find(e=>e.r===R2&&e.e===0);ATC.rwy=R2;
-  if(ahead>0){ATC.pending='landAur';tw(`número ${ahead+1}, continúe aproximación pista ${R2.ends[0]}. Si hace falta, ingrese en espera sobre CI${R2.ends[0]}.`,`número ${ahead+1}, continúe aproximación pista ${spell(R2.ends[0])}.`)}
+  if(ahead>0){ATC.pending='landAur';if(ahead>=2&&atcHoldAuto(r,ATC.end))return true;tw(`número ${ahead+1}, continúe aproximación pista ${R2.ends[0]}. Si hace falta, ingrese en espera sobre CI${R2.ends[0]}.`,`número ${ahead+1}, continúe aproximación pista ${spell(R2.ends[0])}.`)}
   else{ATC.clr.land=true;tw(`pista ${R2.ends[0]}, viento ${WIND[r.code]||'calmo'}, autorizado a aterrizar.`,`pista ${spell(R2.ends[0])}, autorizado a aterrizar.`)}return true}
  if(kind==='vacate'){pilotSay(`${me}, pista libre.`);ATC.clr.land=false;ATC.said.vac=true;const used=new Set(AIP.list.filter(a=>a.gate).map(a=>a.gate));const gt=GATES.find(g=>g.r===r&&!used.has(g))||GATES.find(g=>g.r===r);AIP.playerGate=gt;
   const res=taxiPath(r,toLocal(r,P.pos.x,P.pos.z),{type:'gate',gate:gt,off:dockFor(gt,ACT).off});setPlayerRoute(r,res,`Rodaje a puerta ${gt.i+1}`);
@@ -2324,6 +2342,10 @@ function vehTick(dt){const V=PAX.veh;if(!V)return;const sp=9;V.t+=dt;
  const place=(pos,h)=>{V.m.position.copy(pos);V.m.rotation.y=-h;V.m.visible=true};
  if(V.state==='in'){const d=Math.max(0,70-V.t*sp);place(V.p.c.clone().addScaledVector(new V3(Math.sin(V.p.h),0,-Math.cos(V.p.h)),-d),V.p.h);if(d<=0){V.state='park';V.t=0}}
  else if(V.state==='park'){place(V.p.c,V.p.h);const dr=V.m.getObjectByName('door');if(dr)dr.position.z=-.3+Math.min(1,V.t/1.5)*1.4}
+ else if(V.state==='out'&&PAX.via==='van'){// la van da la vuelta hacia afuera (lejos del avión) y vuelve por donde vino
+  const dr=V.m.getObjectByName('door');if(dr)dr.position.z=-.3+Math.max(0,1-V.t/1.2)*1.4;const s=Math.max(0,V.t-1.3)*sp*.7,R=7,h=V.p.h,f=new V3(Math.sin(h),0,-Math.cos(h)),l=new V3(-Math.cos(h),0,-Math.sin(h));
+  let pos,hh;if(s<Math.PI*R){const th=s/R;pos=V.p.c.clone().addScaledVector(f,R*Math.sin(th)).addScaledVector(l,R*(1-Math.cos(th)));hh=h-th}else{pos=V.p.c.clone().addScaledVector(l,2*R).addScaledVector(f,-(s-Math.PI*R));hh=h-Math.PI}
+  pos.y=gAt(pos.x,pos.z);place(pos,hh);if(s-Math.PI*R>80){V.m.visible=false;PAX.veh=null;PAX.vi++}}
  else if(V.state==='out'){const dr=V.m.getObjectByName('door');if(dr)dr.position.z=-.3+Math.max(0,1-V.t/1.2)*1.4;const d=Math.max(0,V.t-1.3)*sp;place(V.p.c.clone().addScaledVector(new V3(Math.sin(V.p.h),0,-Math.cos(V.p.h)),d),V.p.h);if(d>80){V.m.visible=false;PAX.veh=null;PAX.vi++}}}
 function paxTick(dt){if(!PAX.mode)return;
  const bad=PAX.via==='jet'?(!P.gate||P.gate!==PAX.gate||P.gate.jw.ext<.9||P.push):PAX.via==='bus'?(P.stairsT<.9||P.push||!P.onGround):(P.doors.L2<.9||!P.onGround||P.vel.length()>.5);if(bad){paxStop();return}
@@ -2853,8 +2875,8 @@ function efbChart(g,W,H){const L=efbChartList();let e=efbDefChart();if(!L.includ
  const ink='#1b1b1b',mag='#9b1fa0',eft=Math.round(e.elev*3.281),hdg=String(Math.round(e.hdg)).padStart(3,'0');
  txt(g,e.r.name.toUpperCase()+' ('+e.r.code+')',X+16,Y+34,ink,24,'left',true);txt(g,'ILS RWY '+e.name,X+CW-16,Y+34,ink,28,'right',true);
  g.beginPath();g.moveTo(X,Y+48);g.lineTo(X+CW,Y+48);g.stroke();
- const cells=[['LOC / ILS',e.freq],['IDENT',e.ident],['CURSO FINAL',hdg+'°'],['SENDA',' 3.00°'],['ELEV PISTA',eft+' ft'],['DA',(eft+200)+' ft (200)']];
- cells.forEach(([a,b],i)=>{const cx=X+i*CW/6;if(i)g.beginPath(),g.moveTo(cx,Y+48),g.lineTo(cx,Y+108),g.stroke();txt(g,a,cx+CW/12,Y+70,'#555',13,'center',true);txt(g,b,cx+CW/12,Y+98,i<2?mag:ink,i===0?26:20,'center',true)});
+ const cells=[['LOC / ILS',e.freq],['IDENT',e.ident],['CURSO FINAL',hdg+'°'],['SENDA',' 3.00°'],['ELEV PISTA',eft+' ft'],['DA',(eft+200)+' ft'],['ALT / NIV TRANS',(e.r.ta||3000)+' / FL'+String(e.r.tl||40).padStart(3,'0')]],NC=cells.length;
+ cells.forEach(([a,b],i)=>{const cx=X+i*CW/NC;if(i)g.beginPath(),g.moveTo(cx,Y+48),g.lineTo(cx,Y+108),g.stroke();txt(g,a,cx+CW/NC/2,Y+70,'#555',12,'center',true);txt(g,b,cx+CW/NC/2,Y+98,i<2?mag:i===6?'#0a5bd6':ink,i===0?24:i===6?16:19,'center',true)});
  g.beginPath();g.moveTo(X,Y+108);g.lineTo(X+CW,Y+108);g.stroke();
  // vista en planta (norte arriba)
  const px=X+16,py=Y+118,pw=CW*.56,ph=CH-128;g.strokeStyle='#999';g.lineWidth=1;g.strokeRect(px,py,pw,ph);
@@ -2959,6 +2981,82 @@ function rpExportStart(){const mime=rpMime();if(!mime){toast('Tu navegador no pe
 function rpExportStop(cancel){const e=RP.exp;if(!e)return;e.cancel=cancel;RP.playing=false;try{e.mr.stop()}catch(x){RP.exp=null}}
 addEventListener('keydown',e=>{if(!RP.active)return;if(e.code==='Space'){e.preventDefault();$('#rp_play').click();e.stopImmediatePropagation()}else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();replayClose();e.stopImmediatePropagation()}
  else if(e.code==='ArrowLeft'){$('#rp_back').click();e.stopImmediatePropagation()}else if(e.code==='ArrowRight'){$('#rp_fwd').click();e.stopImmediatePropagation()}else if(e.code==='KeyC'){RP.cam=[2,0,1,3][([2,0,1,3].indexOf(RP.cam)+1)%4];camSnap=true;rpUI();e.stopImmediatePropagation()}},true);
+
+</script>
+<script>
+'use strict';
+/* ===== mensajes armados a la torre, nivel de transición, circuito de espera y aviones IA que ceden el paso ===== */
+
+// altitud y nivel de transición de cada aeropuerto (internacionales más altos)
+for(const r of RWY){r.ta=r.kind==='intl'||r.kind==='hub'||r.kind==='intl2'||r.kind==='hubx'?6000:3000;r.tl=r.ta/100+10}
+const transApt=()=>nearestApt().r;
+const altFt=()=>P.pos.y*3.281;
+// por encima del nivel de transición se habla en niveles de vuelo (FL050); por debajo, en pies
+function altFmt(ft,sayIt){const r=transApt(),fl=altFt()>r.tl*100,n=Math.round(ft/100);
+ if(fl)return sayIt?'nivel de vuelo '+spell(String(n).padStart(3,'0')):'FL'+String(n).padStart(3,'0');
+ return sayIt?Math.round(ft)+' pies':Math.round(ft).toLocaleString('es-AR')+' ft'}
+
+/* --- mensajes --- */
+const MSG_KINDS={reqdes:'Solicitar descenso a',reqclb:'Solicitar ascenso a',repdes:'Informar: descendiendo a',repclb:'Informar: ascendiendo a',reqhold:'Solicitar espera a'};
+function msgSend(){const k=$('#msgk').value,raw=$('#msgalt').value.trim().toUpperCase(),m=raw.match(/^(FL)?\s*(\d{2,5})$/);
+ if(!running)return;if(!m){toast('Escribí la altitud: por ejemplo 5000 o FL050',2200);return}let ft=+m[2];if(m[1]||ft<1000)ft*=100;if(ft<1000||ft>41000){toast('Altitud fuera de rango (1000 a 41000 ft)',2000);return}
+ SND.click();$('#msgalt').value='';const r=transApt(),me=CS(),ff=altFmt(ft),fs=altFmt(ft,true);
+ const txt={reqdes:[`${me}, solicito descenso a ${ff}.`,`solicito descenso a ${fs}`],reqclb:[`${me}, solicito ascenso a ${ff}.`,`solicito ascenso a ${fs}`],
+  repdes:[`${me}, descendiendo a ${ff}.`,`descendiendo a ${fs}`],repclb:[`${me}, ascendiendo a ${ff}.`,`ascendiendo a ${fs}`],reqhold:[`${me}, solicito espera a ${ff}.`,`solicito espera a ${fs}`]}[k];
+ const go=()=>{pilotSay(txt[0]);setTimeout(()=>msgReply(k,ft,r),1300)};
+ // capitán con copiloto IA: el capitán le pide al copiloto que hable con la torre
+ if(CREW.mode==='pm'){atcLog('Capitán (vos)',`Avisale a la torre: ${txt[1]}.`,'#ffd21e');crewSay('Copiado, le aviso a la torre.');setTimeout(go,1800)}
+ else go()}
+function msgReply(k,ft,r){const me=CS(),sp=CSsp(),ff=altFmt(ft),fs=altFmt(ft,true),tw=(t,s)=>atcSay(r,`${me}, ${t}`,`${sp}, ${s||t}`,true),qnh=ft<r.ta?' QNH 1013.':'.';
+ const cur=altFt();
+ if(k==='reqdes'){if(ft>cur+200)return tw(`usted está por debajo de ${ff}. Mantenga.`);ATC.alt=ft;tw(`descienda y mantenga ${ff}${qnh}`,`descienda y mantenga ${fs}`);msgCrewAlt(ft)}
+ else if(k==='reqclb'){if(ft<cur-200)return tw(`usted está por encima de ${ff}. Mantenga.`);ATC.alt=ft;tw(`ascienda y mantenga ${ff}.`,`ascienda y mantenga ${fs}`);msgCrewAlt(ft)}
+ else if(k==='repdes'||k==='repclb'){ATC.alt=ft;tw(`recibido, ${k==='repdes'?'descendiendo':'ascendiendo'} a ${ff}${qnh}`,`recibido, ${fs}`)}
+ else if(k==='reqhold'){const fx=holdFixFor(r);if(!fx)return tw('no hay un punto de espera cerca. Mantenga rumbo.');atcHold(r,fx.w,fx.crs,ft)}}
+// el capitán IA ajusta la altitud autorizada en el FCU
+function msgCrewAlt(ft){if(CREW.mode==='pf'){setTimeout(()=>{AP.alt=ft;crewSay(`Altitud ${altFmt(ft)} en el FCU.`)},1500)}}
+
+/* --- circuito de espera --- */
+// punto de espera: el CI de la pista de llegada, o el punto de la base de datos más cercano
+function holdFixFor(r){let e=ROUTE&&ROUTE.to===r.code?ROUTE.arr:null;if(!e)e=ENDS.find(x=>x.r.code===r.code&&x.r.main);if(e){const w=navFind('CI'+e.name);if(w)return{w,crs:e.hdg}}
+ let b=null,bd=1e12;for(const w of NAVDB){const d=Math.hypot(w.x-P.pos.x,w.z-P.pos.z);if(d<bd){bd=d;b=w}}return b&&bd<45000?{w:b,crs:deg360(Math.atan2(b.x-P.pos.x,-(b.z-P.pos.z)))}:null}
+function atcHold(r,w,crs,ft){const me=CS(),sp=CSsp(),c=String(Math.round(crs)).padStart(3,'0');ATC.hold={fix:w.id,r,alt:ft};
+ Object.assign(MCDU.hold,{fix:w.id,x:w.x,z:w.z,crs:Math.round(crs),dir:'R',leg:1,alt:ft});MCDU.dirty=true;
+ atcSay(r,`${me}, ingrese en espera sobre ${w.id}, rumbo de acercamiento ${c}°, virajes por derecha, tramos de un minuto, mantenga ${altFmt(ft)}.`,`${sp}, ingrese en espera sobre ${w.id.split('').join(' ')}, rumbo de acercamiento ${spell(c)}, virajes por derecha, mantenga ${altFmt(ft,true)}.`,true);
+ if(CREW.mode==='pm')setTimeout(()=>crewSay(`Te cargué la espera sobre ${w.id} en la MCDU (página HOLD). Activala cuando quieras.`),2500);
+ if(CREW.mode==='pf')setTimeout(()=>{AP.alt=ft;holdActivate();crewSay(`Entramos en espera sobre ${w.id}.`)},3000)}
+// la torre pone en espera automáticamente cuando hay tráfico y el avión todavía está lejos
+function atcHoldAuto(r,e){if(ATC.hold||P.onGround||nearestApt().d<15000)return false;const w=navFind('CI'+e.name);if(!w)return false;
+ const ft=Math.max(r.ta+1000,Math.round(altFt()/1000)*1000);atcHold(r,w,e.hdg,Math.min(ft,r.ta+4000));return true}
+function holdActivate(){const H=MCDU.hold;if(!H.fix)return;AP.hold={x:H.x,z:H.z,crs:H.crs*D2R,dir:H.dir==='L'?-1:1,leg:H.leg*60,st:'entry',t:0};AP.lat='HOLD';AP.navArm=false;if(H.alt)AP.alt=H.alt;MCDU.dirty=true;if(!AP.ap1)toast('Espera cargada: conectá el piloto automático (Z) para que la vuele',2500);else toast('Espera activa sobre '+H.fix,1800)}
+function holdExit(){AP.hold=null;if(AP.lat==='HOLD')AP.lat=ROUTE?'NAV':'HDG';AP.hdg=Math.round(deg360(SNAP.trk));MCDU.dirty=true}
+// guía lateral del circuito: fix → viraje → alejamiento (1 min) → viraje → acercamiento al fix
+function holdTrack(S,dt){const H=AP.hold,dx=H.x-P.pos.x,dz=H.z-P.pos.z,d=Math.hypot(dx,dz),ix=Math.sin(H.crs),iz=-Math.cos(H.crs),out=H.crs+Math.PI;
+ const pastFix=(-dx)*ix+(-dz)*iz>0;
+ if(H.st==='entry'){if(d<900){H.st='turnOut';H.first=Math.abs(wrap(out-S.trk))<100*D2R}return Math.atan2(dx,-dz)}
+ // entrada en lágrima: si llega casi con el rumbo de alejamiento, sale 30° hacia el lado de la espera
+ if(H.st==='turnOut'){const tgt=H.first?out-H.dir*30*D2R:out;if(Math.abs(wrap(tgt-S.trk))<15*D2R){H.st='outbound';H.t=H.first?Math.max(H.leg,.9*P.vel.length()):H.leg;H.tgt=tgt;H.first=false}return H.first?tgt:S.trk+H.dir*40*D2R}
+ if(H.st==='outbound'){H.t-=dt;if(H.t<=0)H.st='turnIn';return H.tgt!==undefined?H.tgt:out}
+ if(H.st==='turnIn'){if(Math.abs(wrap(H.crs-S.trk))<25*D2R){H.st='inbound';H.tgt=undefined}return S.trk+H.dir*40*D2R}
+ // acercamiento: sigue la línea que entra al fix con el rumbo pedido
+ const xte=(P.pos.x-H.x)*(-iz)+(P.pos.z-H.z)*ix;if(pastFix&&d>300||d<400)H.st='turnOut';return H.crs-clamp(xte/NM*.8,-.6,.6)}
+
+/* --- aviones IA que se detienen si vienen hacia el jugador en tierra --- */
+// 0: sigue · 1: despacio · 2: se detiene
+function aiYield(x,z,h,T){if(!running||!P.onGround||!ACT)return 0;const fx=Math.sin(h),fz=-Math.cos(h),dx=P.pos.x-x,dz=P.pos.z-z,al=dx*fx+dz*fz;if(al<=0)return 0;
+ const cr=Math.abs(dx*fz-dz*fx),k=(T&&T.k||1)+(ACT.k||1),wide=14+17*k,stop=40+22*k;if(cr>wide||al>stop+45)return 0;return al<stop?2:1}
+
+/* --- interfaz: fila de mensajes en la pestaña Radio --- */
+function msgUI(){const rt=$('#t_radio');if(!rt||$('#msgrow'))return;const d=document.createElement('div');d.id='msgrow';d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px';
+ d.innerHTML=`<b style="color:#e46ee6;flex:0 0 100%">Mensaje a la torre <span id="msgtl" style="color:#8fa3b8;font-weight:400;font-size:12px;margin-left:6px"></span></b><select id="msgk" style="flex:1 1 100%">${Object.entries(MSG_KINDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="msgalt" inputmode="numeric" maxlength="6" placeholder="5000 o FL050" style="flex:1 1 90px;min-width:0"><button id="msgsend" style="flex:1 1 120px">Enviar</button>`;
+ const il=rt.querySelector('.ilsrow');(il||rt.firstChild).after(d);
+ $('#msgsend').addEventListener('click',msgSend);$('#msgalt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();msgSend();e.target.blur()}})}
+function msgTick(){if(!running)return;
+ // la torre libera la espera cuando autoriza la aproximación/aterrizaje
+ if(ATC.hold&&ATC.clr.land){const h=ATC.hold,me=CS(),sp=CSsp(),e=ATC.end;ATC.hold=null;atcSay(h.r,`${me}, abandone la espera${e?', autorizado aproximación ILS pista '+e.name:''}.`,`${sp}, abandone la espera${e?', autorizado aproximación I L S pista '+spell(e.name):''}.`,true);
+  if(CREW.mode==='pf'){setTimeout(()=>{holdExit();if(e){AP.appr=true}crewSay('Dejamos la espera, vamos a la aproximación.')},2500)}else if(CREW.mode==='pm')setTimeout(()=>crewSay('Nos liberaron de la espera.'),2500)}
+ const b=$('#msgsend');if(!b)return;b.textContent=CREW.mode==='pm'?'Decile al copiloto':'Enviar a la torre';const r=transApt();$('#msgtl').textContent=`TA ${r.ta} ft · TL FL${String(r.tl).padStart(3,'0')}`}
+setInterval(()=>{msgUI();msgTick()},1000);
 
 </script>
 <script>
