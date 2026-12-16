@@ -3769,11 +3769,12 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
 .nm-chip{font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:#dfe6fb;padding:7px 12px;border-radius:99px;cursor:pointer;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);transition:all .2s}
 .nm-chip:hover{background:rgba(255,255,255,.12)}.nm-chip.on{background:linear-gradient(90deg,#5b8cff,#a06bff);border-color:transparent;color:#fff}
 .nm-modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,5,12,.6);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}.nm-modal.on{opacity:1;pointer-events:auto}
-.nm-modal>div{width:min(860px,94vw);max-height:84vh;overflow:auto;padding:22px;border-radius:22px;background:#0d1222;border:1px solid rgba(255,255,255,.12)}
+.nm-modal>div{width:min(860px,94vw);color:#e8eefc;max-height:84vh;overflow:auto;padding:22px;border-radius:22px;background:#0d1222;border:1px solid rgba(255,255,255,.12)}
 .nm-modal .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 18px}.nm-modal .keys div{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#b9c4e0;border-bottom:1px solid rgba(255,255,255,.06);padding:5px 0}
 .nm-modal kbd{font-family:'B612 Mono',monospace;color:#fff;background:rgba(255,255,255,.08);padding:1px 7px;border-radius:6px}
 .nm-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(170,140,255,.35),transparent 60%);opacity:0;pointer-events:none}
 .nm-flash.go{animation:nmFlash .7s ease}@keyframes nmFlash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+#nm_sb #gfxbox{margin:0;border-color:rgba(255,255,255,.12)}#nm_sb label{font-size:14px}#nm_sb button{font:inherit;font-size:13px;padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;cursor:pointer}#nm_sb select{font:inherit;background:#1a2036;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:4px 6px}
 /* versión liviana (Android): sin desenfoques ni animaciones pesadas */
 #menu.nm.lite .nm-card,#menu.nm.lite .nm-side,#menu.nm.lite .nm-spec{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(16,22,40,.92)}
 #menu.nm.lite .nm-logo{animation:none}#menu.nm.lite .nm-card{animation:none;opacity:1}#menu.nm.lite .nm-st{transition:opacity .2s}
@@ -3807,6 +3808,7 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
    <div class="nm-opt">Cámara inicial${chips('camsel',[['1','Cabina 3D'],['0','Persecución']])}</div></div>
   <div class="nm-row"><button class="nm-btn ghost" id="nm_wb">← Volver</button><button class="nm-btn big" id="nm_go">¡Volar! ✈</button></div></section>
  <div class="nm-modal" id="nm_km"><div><div class="nm-row" style="justify-content:space-between;margin-bottom:12px"><h2 class="nm-h" style="margin:0">Controles</h2><button class="nm-btn ghost" id="nm_kx">Cerrar</button></div><div id="nm_kb"></div></div></div>
+ <div class="nm-modal" id="nm_sm"><div style="width:min(520px,94vw)"><div class="nm-row" style="justify-content:space-between;margin-bottom:12px"><h2 class="nm-h" style="margin:0">Ajustes</h2><button class="nm-btn ghost" id="nm_sx">Cerrar</button></div><div id="nm_sb"></div></div></div>
  <div id="nm_hidden" hidden></div>`;
  // los selectores de siempre quedan escondidos: el resto del simulador los sigue leyendo
  if(keep)$('#nm_hidden').appendChild(keep);if(keys)$('#nm_kb').appendChild(keys);if(note){note.classList.add('nm-foot');$('#nm_kb').appendChild(note)}
@@ -3823,7 +3825,10 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
  $('#nm_wb').onclick=()=>{NMS.click();if(MNU.mode&&MNU.mode.p!==undefined){nmShow('plan');$('#menu').hidden=true;$('#plan').hidden=false}else nmShow('hangar')};
  $('#nm_go').onclick=()=>{NMS.go();const f=MNU.after;MNU.after=null;if(f)f()};
  $('#nm_keys').onclick=()=>{NMS.click();$('#nm_km').classList.add('on')};$('#nm_kx').onclick=()=>{NMS.click();$('#nm_km').classList.remove('on')};
- $('#nm_set').onclick=()=>{NMS.click();$('#panel').hidden=false;showTab('opc')};
+ // Ajustes del menú principal: una ventana propia que se cierra (en el avión sigue el panel de siempre)
+ $('#nm_set').onclick=()=>{NMS.click();const g=$('#gfxbox');if(g)$('#nm_sb').appendChild(g);$('#nm_sm').classList.add('on')};
+ const sClose=()=>{const g=$('#gfxbox'),t=$('#t_opc');if(g&&t)t.appendChild(g);$('#nm_sm').classList.remove('on')};
+ $('#nm_sx').onclick=()=>{NMS.click();sClose()};$('#nm_sm').onclick=e=>{if(e.target.id==='nm_sm')sClose()};$('#nm_km').onclick=e=>{if(e.target.id==='nm_km')$('#nm_km').classList.remove('on')};
  nmHour($('#hoursel')?$('#hoursel').value:'13');nmSyncChips();nmShow('home',true)}
 function nmSyncChips(){document.querySelectorAll('#menu .nm-chips').forEach(c=>{const s=document.getElementById(c.dataset.for);c.querySelectorAll('.nm-chip').forEach(b=>b.classList.toggle('on',!!s&&s.value===b.dataset.v))})}
 function nmHour(v){const s=$('#hoursel');if(s)s.value=v;MNU.hourV=v;document.querySelectorAll('#menu .nm-hour').forEach(b=>b.classList.toggle('sel',b.dataset.h===v))}
