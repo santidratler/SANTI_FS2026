@@ -780,7 +780,15 @@ function initWorld(){
  let q=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d}
  const uvs=new Float32Array(V*2);for(let k=0;k<V;k++){uvs[k*2]=pos[k*3]/22;uvs[k*2+1]=pos[k*3+2]/22}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('uv',new THREE.BufferAttribute(uvs,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
- scene.add(new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,shininess:0,specular:0,map:detailTex()})));
+ const tmat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:0,specular:0,map:detailTex()});
+ if(!window.MOBILE)scene.add(new THREE.Mesh(g,tmat));
+ else{// Android: el terreno en cuadrados (8×8) para dibujar sólo los que están cerca
+  const T=8,S=Math.ceil(N/T);g.computeVertexNormals();const nor=g.attributes.normal.array;
+  for(let tj=0;tj<T;tj++)for(let ti=0;ti<T;ti++){const i0=ti*S,j0=tj*S,i1=Math.min(N,i0+S),j1=Math.min(N,j0+S),w=i1-i0+1,h=j1-j0+1,P=new Float32Array(w*h*3),C=new Float32Array(w*h*3),U=new Float32Array(w*h*2),Nn=new Float32Array(w*h*3),I=[];
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*(N+1)+(i0+i),o=j*w+i;for(let c=0;c<3;c++){P[o*3+c]=pos[k*3+c];C[o*3+c]=col[k*3+c];Nn[o*3+c]=nor[k*3+c]}U[o*2]=uvs[k*2];U[o*2+1]=uvs[k*2+1]}
+   for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;I.push(a,c,b,b,c,d)}
+   const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(P,3));tg.setAttribute('color',new THREE.BufferAttribute(C,3));tg.setAttribute('normal',new THREE.BufferAttribute(Nn,3));tg.setAttribute('uv',new THREE.BufferAttribute(U,2));tg.setIndex(I);tg.computeBoundingSphere();
+   const m=new THREE.Mesh(tg,tmat);scene.add(m);MCULL.tiles.push({m,x0:-WS/2+i0*CELL,x1:-WS/2+i1*CELL,z0:-WS/2+j0*CELL,z1:-WS/2+j1*CELL})}}
  const wg=new THREE.PlaneGeometry(400000,400000);wg.rotateX(-Math.PI/2);
  water=new THREE.Mesh(wg,new THREE.MeshPhongMaterial({color:0x1b5c88,shininess:70,specular:0x7799bb,transparent:true,opacity:.85}));scene.add(water);
  // cielo y estrellas
@@ -792,8 +800,8 @@ function initWorld(){
  // nubes
  const cg=new THREE.IcosahedronGeometry(1,1);cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x6f7f90,flatShading:true});SEED=7;
  const ctex=cloudTex();CLOUDSPR=[new THREE.SpriteMaterial({map:ctex,color:0xffffff,transparent:true,opacity:.92,depthWrite:false}),new THREE.SpriteMaterial({map:ctex,color:0xdfe5ec,transparent:true,opacity:.85,depthWrite:false})];
- for(let k=0;k<150;k++){const cx=(rnd()-.5)*200000,cz=(rnd()-.5)*200000,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8;
-  for(let p=0;p<n;p++){const top=p<n*.6,m=new THREE.Sprite(CLOUDSPR[top?0:1]),s=(420+rnd()*620)*big;m.scale.set(s*1.5,s*.9,1);m.position.set(cx+(rnd()-.5)*1500*big,cy+(top?rnd()*260:-rnd()*60),cz+(rnd()-.5)*1000*big);scene.add(m)}}
+ for(let k=0;k<150;k++){const cx=(rnd()-.5)*200000,cz=(rnd()-.5)*200000,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8,cgp=window.MOBILE?new THREE.Group():scene;if(window.MOBILE){scene.add(cgp);MCULL.clouds.push({g:cgp,x:cx,z:cz})}
+  for(let p=0;p<n;p++){const top=p<n*.6,m=new THREE.Sprite(CLOUDSPR[top?0:1]),s=(420+rnd()*620)*big;m.scale.set(s*1.5,s*.9,1);m.position.set(cx+(rnd()-.5)*1500*big,cy+(top?rnd()*260:-rnd()*60),cz+(rnd()-.5)*1000*big);cgp.add(m)}}
  // sol con halo
  SUNS=[new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xfff6d8,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true})),new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd9a0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true,opacity:.45}))];
  SUNS[0].scale.set(9000,9000,1);SUNS[1].scale.set(34000,34000,1);for(const s2 of SUNS){sky.add(s2)}
@@ -896,7 +904,7 @@ function setTime(h){h=((h%24)+24)%24;TIME.h=h;let i=0;while(i<TKEYS.length-2&&TK
  const hor=lerpHex(A.hor,B.hor,t),zen=lerpHex(A.zen,B.zen,t),ang=(h-6)/12*Math.PI,el=Math.sin(ang),sx=Math.cos(ang);
  const glow=clamp(1-Math.abs(el)*4,0,1)*(nf>.1&&nf<.95?1:0),pa=sky.geometry.attributes.position,ca=sky.geometry.attributes.color,gc=new THREE.Color(h<12?0xffb070:0xff9a5a);
  for(let j=0;j<pa.count;j++){const y=pa.getY(j)/140000,x=pa.getX(j)/140000,c=hor.clone().lerp(zen,clamp(y*1.6,0,1));if(glow>0&&y<.25){const side=clamp(x*Math.sign(sx||1)*.8+.2,0,1);c.lerp(gc,side*(1-y/.25)*.75*glow)}ca.setXYZ(j,c.r,c.g,c.b)}ca.needsUpdate=true;
- scene.fog.color.copy(hor);scene.background.copy(hor);scene.fog.density=lerp(A.fog,B.fog,t);
+ scene.fog.color.copy(hor);scene.background.copy(hor);scene.fog.density=lerp(A.fog,B.fog,t);if(window.MOBILE)scene.fog.density=Math.max(scene.fog.density,8.5e-5);// Android: la niebla tapa el borde de lo cargado (60.000 ft)
  sun.color.copy(lerpHex(A.sun,B.sun,t));if(SUNS){const d=new V3(sx,el,.3).normalize().multiplyScalar(120000);for(const s2 of SUNS){s2.position.copy(d);s2.visible=el>-.06;s2.material.color.copy(lerpHex(0xff9a50,0xfff6d8,clamp(el*3,0,1)))}SUNS[1].material.opacity=.25+.35*clamp(1-el*2,0,1)}
  if(CLOUDSPR){const cc=lerpHex(A.cloud,B.cloud,t),ce=lerpHex(A.ce,B.ce,t);CLOUDSPR[0].color.copy(cc).lerp(new THREE.Color(0xffffff),.0);CLOUDSPR[1].color.copy(cc).lerp(ce,.45)}sun.intensity=lerp(A.si,B.si,t);if(el>-.08)sun.position.set(sx,Math.max(el,.06),.3);else sun.position.set(-sx*.5,.6,-.4);
  hemi.intensity=lerp(A.hemi,B.hemi,t);water.material.color.copy(lerpHex(A.water,B.water,t));cloudMat.color.copy(lerpHex(A.cloud,B.cloud,t));cloudMat.emissive.copy(lerpHex(A.ce,B.ce,t));
@@ -946,6 +954,13 @@ function apronTex(r,z0,z1){const W=512,H=Math.min(4096,Math.round((z1-z0)*2.7)),
   g.save();g.translate(px(290),pz(a+16));g.fillStyle='#e8c21a';g.font='bold 40px B612, Arial';g.textAlign='center';g.fillText(String((r.gNo0||0)+r.gates.indexOf(a)+1),0,0);g.restore()}
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
 
+/* Android: sólo se dibuja lo que está a menos de 60.000 ft (18,3 km) de la cámara */
+const MCULL={tiles:[],clouds:[],t:0,R:18288};
+function mobCull(force){if(!window.MOBILE)return;const now=performance.now();if(!force&&now-MCULL.t<400)return;MCULL.t=now;const cx=camera.position.x,cz=camera.position.z,R=MCULL.R;
+ for(const t of MCULL.tiles){const dx=Math.max(t.x0-cx,0,cx-t.x1),dz=Math.max(t.z0-cz,0,cz-t.z1);t.m.visible=dx*dx+dz*dz<R*R}
+ for(const c of MCULL.clouds)c.g.visible=Math.hypot(c.x-cx,c.z-cz)<R+1600;
+ for(const r of RWY)if(r.grp)r.grp.visible=Math.hypot(r.cx-cx,r.cz-cz)<R+r.len/2+1500;
+ if(typeof STORMS!=='undefined')for(const s of STORMS)if(s.grp)s.grp.visible=Math.hypot(s.x-cx,s.z-cz)<R+s.r}
 function buildAirport(r){r.grpRef=null;
  const grp=new THREE.Group();grp.position.set(r.cx,r.elev,r.cz);grp.rotation.y=-r.hdg*D2R;scene.add(grp);r.grp=grp;
  const PM=(c,map,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,map,shininess:5,specular:0x111111},o));
@@ -1879,7 +1894,8 @@ function makeTraffic(){
   {liv:'sur',spd:240,pts:[[-40000,ft(6000),30000],[45000,ft(6000),-36000],[48000,ft(6000),-30000],[-36000,ft(6000),35000]]},
   {liv:'pat',spd:230,pts:[[-60000,ft(5000),-50000],[60000,ft(5000),40000],[56000,ft(5000),46000],[-64000,ft(5000),-44000]]},
   {liv:'fue',spd:200,pts:[[-56000,ft(3000),52000],[-36000,ft(3000),52000],[-36000,ft(3000),30000],[-56000,ft(3000),30000]]}];
- for(const p of paths){const m=buildA320(p.liv,false);scene.add(m);let L=0;const seg=[];for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length],l=Math.hypot(b[0]-a[0],b[2]-a[2]);seg.push(l);L+=l}
+ // Android: menos tráfico en ruta
+ for(const p of(window.MOBILE?paths.filter((_,i)=>i%2===0):paths)){const m=buildA320(p.liv,false);scene.add(m);let L=0;const seg=[];for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length],l=Math.hypot(b[0]-a[0],b[2]-a[2]);seg.push(l);L+=l}
   TRAFFIC.push({m,pts:p.pts,seg,L,spd:p.spd/KT,s:rnd()*L,x:0,y:0,z:0,vy:0,h:0})}
  // aviones estacionados
  GATES.forEach((gt,i)=>{if(gt.r.kind==='intl'||gt.remote)return;if(gt.hub||gt.lin){if(gt.i%3!==1)return}else{if(gt.r===RWY[0]&&gt.i===1)return;if(gt.r!==RWY[0]&&gt.i===0)return}const ty=gt.hub||gt.lin?(gt.i%2?'a350':'a330'):i===2?'a330':'a320',m=buildA320(['sur','pat','fue'][i%3],false,ty),TT=TYPES[ty];const off=18.8+ZF(-18.8),hh=gt.hdg*D2R,o=ty!=='a320'?18.8-(18.8+TT.st/2)*TT.k:0;m.position.set(gt.x+Math.sin(hh)*o,gt.r.elev+TT.GH,gt.z-Math.cos(hh)*o);if(ty!=='a320'){gt.jw.dock={x:300+o+(13.25+TT.st/2)*TT.k+.2,z:gt.a-2*TT.k-1.65,y:TT.GH-.95*TT.k+1.5};dock2(gt,TT,300+o);if(gt.jw2&&gt.jw2.dock){gt.jw2.ext=1;gt.jw2.update(0)}}m.rotation.y=-gt.hdg*D2R;scene.add(m);gt.jw.tgt=gt.jw.ext=1;gt.jw.update(0);statics.push(m)})}
@@ -2027,7 +2043,7 @@ function makeFlows(){
   {r:RWY.find(q=>q.code==='SALC'),type:'pc12',liv:'pat',cs:'Pingüino 12',sp:'Pingüino uno dos',delay:35},{r:RWY.find(q=>q.code==='SAPL'),type:'pc12',liv:'sur',cs:'Viento Sur 25',sp:'Viento Sur dos cinco',delay:60},
   // Lola Internacional: tráfico de largo alcance
   {r:aptByCode('SALO'),type:'a350',liv:'pat',cs:'Pingüino 350',sp:'Pingüino tres cinco cero',delay:30},{r:aptByCode('SALO'),type:'a330',liv:'fue',cs:'Fuego 880',sp:'Fuego ocho ocho cero',delay:95}];
- for(const d of defs){if(!d.r)continue;const h=d.r.len/2,m=buildA320(d.liv,false,d.type);m.visible=false;scene.add(m);let ARR,DEP,depE=d.r.ends[0];
+ for(const d of(window.MOBILE?defs.filter((_,i)=>i%2===0):defs)){if(!d.r)continue;const h=d.r.len/2,m=buildA320(d.liv,false,d.type);m.visible=false;scene.add(m);let ARR,DEP,depE=d.r.ends[0];
   if(d.type==='pc12'){// aterriza, sale al costado en la cabecera opuesta y despega en sentido contrario
    ARR=[[0,h+9000,480,55,'air'],[0,h+200,12,45,'air'],[0,h-250,0,40,'gnd'],[0,-h+250,0,8,'gnd'],[30,-h+200,0,5,'gnd'],[45,-h+200,0,0,'gnd']];
    DEP=[[45,-h+200,0,3,'gnd'],[0,-h+150,0,4,'gnd'],[0,-h+120,0,5,'gnd'],[0,-h+600,0,40,'gnd'],[0,-h+950,60,48,'air'],[0,h+9000,900,75,'air']];depE=d.r.ends[1]}
@@ -2267,7 +2283,7 @@ const P_pos=()=>P.pos;
 const AIP={list:[],r:null,lastDep:-999,lastArr:-999,t:0,queue:[],playerQ:false,talkT:0};
 const AIP_CS=[['Pingüino Air',['pat','md11']],['Fuego Express',['fue','md11']],['Viento Sur',['sur','a320']],['Pingüino Air',['pat','a330']],['Fuego Express',['fue','a320']],['Viento Sur',['sur','a350']],['Pingüino Air',['pat','a320']],['Fuego Express',['fue','a350']]];
 function makeAIPort(){const r=RWY.find(q=>q.kind==='intl'&&q.main);if(!r)return;AIP.r=r;SEED=909;
- for(let i=0;i<11;i++){const[name,[liv,ty]]=AIP_CS[i%AIP_CS.length],num=100+Math.floor(rnd()*800),m=buildA320(liv,false,ty);m.visible=false;scene.add(m);
+ for(let i=0;i<(window.MOBILE?5:11);i++){const[name,[liv,ty]]=AIP_CS[i%AIP_CS.length],num=100+Math.floor(rnd()*800),m=buildA320(liv,false,ty);m.visible=false;scene.add(m);
   AIP.list.push({i,m,T:TYPES[ty],cs:name+' '+num,sp:name+' '+spell(num),r,state:'off',timer:0,path:null,seg:0,f:0,v:0,x:0,y:0,z:0,h:0,vy:0,spd:0,air:false,gate:null,vis:false,hold:null,clr:false,pitch:0})}
 }
 function aipReset(){const r=AIP.r;if(!r)return;const L=AIP.list;AIP.queue.length=0;AIP.t=0;AIP.lastDep=-999;SEED=909+Math.floor(Math.random()*50);
@@ -3680,8 +3696,9 @@ setInterval(()=>{msgUI();msgTick()},1000);
 'use strict';
 /* ===== joystick de PC (el de Flight Simulator, con los drivers de Windows) =====
  Eje X: alabeo · Eje Y: cabeceo · Rotación Z: timón · Eje Z: acelerador · Botón 1: freno (B) · Botón 2: cámara (C)
+ POV (sombrerito): mueve la cámara.
  Cada eje se puede reasignar o invertir en Ajustes → Joystick. Todas las teclas siguen funcionando. */
-const JOY_DEF={roll:0,pitch:1,rud:5,thr:2,invRoll:false,invPitch:false,invRud:false,invThr:false,brake:0,cam:1};
+const JOY_DEF={roll:0,pitch:1,rud:5,thr:2,invRoll:false,invPitch:false,invRud:false,invThr:false,brake:0,cam:1,pov:-1};
 const JOY=(()=>{const o=Object.assign({},JOY_DEF);try{Object.assign(o,JSON.parse(localStorage.getItem('santifs26_joy')||'{}'))}catch(e){}return o})();
 const JS={prev:[],thrLast:null,id:'',auto:false,det:null};
 function joySave(){try{localStorage.setItem('santifs26_joy',JSON.stringify(JOY))}catch(e){}}
@@ -3694,10 +3711,20 @@ function joyFlight(gp,dt){
  if(r)inp.rin=r;if(p)inp.pin=p;if(y)inp.rud=y;
  // acelerador: palanca absoluta (adelante = potencia máxima); sólo manda cuando la movés, así el teclado y el A/THR siguen andando
  let t=gp.axes[JOY.thr];if(t!==undefined&&!isNaN(t)){if(JOY.invThr)t=-t;const th=clamp((1-t)/2,0,1);if(JS.thrLast===null||Math.abs(th-JS.thrLast)>.012){if(JS.thrLast!==null){if(AP.athr&&!P.onGround&&Math.abs(th-JS.thrLast)>.05){AP.athr=false;SND.chime();toast('A/THR OFF (moviste el acelerador)',1500)}P.thr=th}JS.thrLast=th}}
+ joyPov(gp,dt);
  const b=i=>gp.buttons[i]?gp.buttons[i].value:0,pr=i=>b(i)>.5&&!(JS.prev[i]>.5);
  if(b(JOY.brake)>.5)P.brake=true;
  if(pr(JOY.cam))onKey({code:'KeyC',key:'c'});
  JS.prev=gp.buttons.map(x=>x.value)}
+
+// POV: Windows lo informa como un eje con 8 posiciones (-1 = arriba … 1 = arriba-izq.) y un valor > 1 cuando está suelto
+const POV_DIR=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]];
+function joyPovAxis(gp){if(JOY.pov>=0)return JOY.pov;if(JS.povAx!==undefined&&JS.povAx>=0)return JS.povAx;const i=gp.axes.findIndex(v=>Math.abs(v)>1.05);if(i>=0)JS.povAx=i;return i}
+function joyPovDir(gp){const i=joyPovAxis(gp);if(i<0)return null;const v=gp.axes[i];if(v===undefined||Math.abs(v)>1.05)return null;return POV_DIR[((Math.round((v+1)*3.5))%8+8)%8]}
+function joyPov(gp,dt){const d=joyPovDir(gp);if(!d)return;const hx=d[0],hy=d[1],rY=1.6*dt,rP=1.1*dt;
+ if(camMode===0){camMode=2;if(SNAP){orb.y=-SNAP.hdg+Math.PI;orb.p=.2}}
+ if(camMode===1||camMode>=4){look.y=clamp(look.y-hx*rY,-3.1,3.1);look.p=clamp(look.p+hy*rP,-1.2,1.3)}
+ else if(camMode===2){orb.y-=hx*rY;orb.p=clamp(orb.p-hy*rP,-.2,1.4)}}
 
 /* --- Ajustes → Joystick: ver los ejes en vivo, asignarlos moviendo la palanca, invertirlos --- */
 const JOY_ROWS=[['roll','Alabeo (eje X)','invRoll'],['pitch','Cabeceo (eje Y)','invPitch'],['rud','Timón (rotación Z)','invRud'],['thr','Acelerador (eje Z)','invThr']];
@@ -3708,7 +3735,7 @@ function joyUI(){if(window.MOBILE)return;const box=$('#gfxbox');if(!box||$('#joy
    <div style="height:8px;border-radius:4px;background:rgba(255,255,255,.1);position:relative;overflow:hidden"><i id="joybar_${k}" style="position:absolute;top:0;bottom:0;left:50%;width:0;background:linear-gradient(90deg,#5b8cff,#ff5fa8)"></i></div>
    <label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" data-inv="${inv}">invertir</label><button data-det="${k}" style="font-size:12px">Detectar</button></div>`).join('')+
   `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px"><label>Freno (B) botón <select data-btn="brake">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label>
-   <label>Cámara (C) botón <select data-btn="cam">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><button id="joyreset" style="font-size:12px">Valores de fábrica</button></div><div id="joybtns" style="font-size:12px;color:#8fa3b8;margin-top:6px"></div>`;
+   <label>Cámara (C) botón <select data-btn="cam">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><label>Cámara (POV) eje <select data-joy="pov"><option value="-1">Automático</option>${opt(12)}</select></label><button id="joyreset" style="font-size:12px">Valores de fábrica</button></div><div id="joybtns" style="font-size:12px;color:#8fa3b8;margin-top:6px"></div>`;
  box.appendChild(d);
  const sync=()=>{d.querySelectorAll('[data-joy]').forEach(s=>s.value=JOY[s.dataset.joy]);d.querySelectorAll('[data-inv]').forEach(c=>c.checked=!!JOY[c.dataset.inv]);d.querySelectorAll('[data-btn]').forEach(s=>s.value=JOY[s.dataset.btn])};sync();
  d.addEventListener('change',e=>{const t=e.target;if(t.dataset.joy)JOY[t.dataset.joy]=+t.value;else if(t.dataset.inv)JOY[t.dataset.inv]=t.checked;else if(t.dataset.btn)JOY[t.dataset.btn]=+t.value;else return;JS.thrLast=null;joySave()});
@@ -3719,7 +3746,7 @@ function joyUI(){if(window.MOBILE)return;const box=$('#gfxbox');if(!box||$('#joy
  setInterval(()=>{if(!d.offsetParent)return;const gp=joyPad();if(!gp){$('#joyst').textContent='Joystick: no detectado (mové la palanca o apretá un botón).';return}
   $('#joyst').textContent='Conectado: '+gp.id.slice(0,60)+' · '+gp.axes.length+' ejes, '+gp.buttons.length+' botones';
   for(const[k,,inv]of JOY_ROWS){let v=gp.axes[JOY[k]]||0;if(JOY[inv])v=-v;const bar=$('#joybar_'+k);if(bar){bar.style.left=(v<0?50+v*50:50)+'%';bar.style.width=Math.abs(v)*50+'%'}}
-  const on=gp.buttons.map((x,i)=>x.value>.5?i+1:0).filter(Boolean);$('#joybtns').textContent='Botones apretados: '+(on.length?on.join(', '):'ninguno');
+  const on=gp.buttons.map((x,i)=>x.value>.5?i+1:0).filter(Boolean),pd=joyPovDir(gp),pn=['arriba','arriba-der.','derecha','abajo-der.','abajo','abajo-izq.','izquierda','arriba-izq.'];$('#joybtns').textContent='Botones apretados: '+(on.length?on.join(', '):'ninguno')+' · POV: '+(pd?pn[POV_DIR.indexOf(pd)]:(joyPovAxis(gp)>=0?'suelto (eje '+joyPovAxis(gp)+')':'no detectado'));
   if(JS.det){let best=-1,bv=.35;gp.axes.forEach((v,i)=>{const dv=Math.abs(v-(JS.det.base[i]||0));if(dv>bv){bv=dv;best=i}});
    if(best>=0){JOY[JS.det.k]=best;joySave();JS.det.b.textContent='Detectar';JS.det=null;JS.thrLast=null;sync()}else if(performance.now()-JS.det.t>6000){JS.det.b.textContent='Detectar';JS.det=null}}},100)}
 
@@ -4158,7 +4185,7 @@ function snapshot(dt){const V=(P.va||P.vel).length(),rho=rhoAt(P.pos.y),ias=V*Ma
  const S={pitch:E.x,hdg,bank:-E.z,ias,tas:V*KT,gs:Math.hypot(P.vel.x,P.vel.z)*KT,alt:(P.pos.y-GH)*FT,galt:gy*FT,raft:(P.pos.y-GH-gy)*FT,vs:P.vel.y*196.85,mach:V/aSnd(P.pos.y),
   trk:Math.hypot(P.vel.x,P.vel.z)>3?Math.atan2(P.vel.x,-P.vel.z):hdg,gamma:Math.asin(clamp(P.vel.y/Math.max(V,1),-1,1)),vs1g,vls:vs1g*1.23,vmax,trend};S.ils=ils(hdg);return S}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;frameN++;const t=now/1000;
- if(RP.active&&running){replayFrame(dt,t);renderer.render(scene,camera);return}
+ if(RP.active&&running){replayFrame(dt,t);mobCull();renderer.render(scene,camera);return}
  if(running){readInput(dt);if(!paused&&SNAP)crewTick(dt,SNAP);if(!paused&&!P.crashed){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}}
  const S=SNAP=snapshot(dt);
  recTick(dt);
@@ -4176,10 +4203,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else{// menú: en el hangar se dibuja la escena del hangar en vez del mundo
   if(MNU.st==='hangar'&&HNG.on){if(nmHangarFrame(dt))renderer.render(HNG.scene,HNG.cam);return}
   // en Android el fondo del menú es una foto fija del mundo (la cámara girando trababa la tablet)
-  if(MNU.lite){if(MNU.drawn)return;MNU.drawn=true;camera.clearViewOffset();camera.position.set(-2600,900,5200);camera.up.set(0,1,0);camera.lookAt(0,120,0);camera.fov=55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();sky.position.copy(camera.position);if(plane){plane.userData.ext.visible=true;CK.g.visible=false}renderer.render(scene,camera);return}
+  if(MNU.lite){if(MNU.drawn)return;MNU.drawn=true;camera.clearViewOffset();camera.position.set(-2600,900,5200);camera.up.set(0,1,0);camera.lookAt(0,120,0);camera.fov=55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();sky.position.copy(camera.position);if(plane){plane.userData.ext.visible=true;CK.g.visible=false}mobCull(true);renderer.render(scene,camera);return}
   camera.clearViewOffset();const tt=now*.00004;camera.position.set(Math.sin(tt)*9000,2200,Math.cos(tt)*9000+2000);camera.up.set(0,1,0);camera.lookAt(0,300,0);camera.fov=55;camera.updateProjectionMatrix();sky.position.copy(camera.position);
   if(plane){plane.userData.ext.visible=true;CK.g.visible=false;plane.userData.P.fus.visible=true;if(plane.userData.cabin)plane.userData.cabin.grp.visible=false}timeTick(dt);updateTraffic(dt,t);updateFlows(dt,t);updateAIPort(dt,t)}
- renderer.render(scene,camera);drawHud(S)}
+ mobCull();renderer.render(scene,camera);drawHud(S)}
 function resize(){MNU.drawn=false;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',()=>{resize();if(!$('#map').hidden)drawRouteMap()});
 
