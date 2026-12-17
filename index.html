@@ -31,6 +31,7 @@ body.replaying #hud,body.replaying #fcu,body.replaying #fcushow,body.replaying #
 .ilsrow{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#ff7ef0}.ilsrow input{width:70px;background:#0b0f14;color:#fff;border:1px solid #3a4654;border-radius:6px;padding:5px;font:inherit}.ilsrow button{padding:5px 8px}#ilscur{font-size:11px;color:#9aa6b2}
 body.pc12 #panel [data-g=apu],body.pc12 #panel [data-g=e2],body.pc12 #panel [data-g=e3],body.pc12 #panel [data-g=mode]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body.winview #hud,body.winview #fcu,body.winview #fcushow,body.winview #ovhd{display:none!important}
 #winfr{position:fixed;inset:0;pointer-events:none;z-index:2}#winfr::before{content:"";position:absolute;left:50%;top:47%;width:min(52vh,48vw);height:min(70vh,64vw);transform:translate(-50%,-50%);border-radius:44%/32%;box-shadow:0 0 0 18px #c9c4b9,0 0 0 26px #a9a398,0 0 0 300vmax #e4dfd5,inset 0 0 40px rgba(0,0,0,.45)}#winfr::after{content:"";position:absolute;left:50%;top:47%;width:min(52vh,48vw);height:min(70vh,64vw);transform:translate(-50%,-50%);border-radius:44%/32%;background:linear-gradient(160deg,rgba(255,255,255,.08),transparent 40%)}
 </style>
 </head>
@@ -4317,7 +4318,7 @@ function winSeat(){const PP=plane.userData.P;if(PP.winSeat)return PP.winSeat;con
  const fl=(PP.fans||[]).filter(f=>f.parent.position.x<-.5).sort((a,c)=>a.parent.position.x-c.parent.position.x).pop(),ez=fl?fl.parent.position.z:0;
  return PP.winSeat={x:-hw*.86,y:cy+hh*.1,z:ez+(ACT&&ACT.single?1.5:11)}}
 function updCam(dt,S){
- const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode===5;plane.userData.P.fus.visible=camMode!==4;const wf=$('#winfr');if(wf)wf.hidden=camMode!==4;
+ const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode===5;plane.userData.P.fus.visible=camMode!==4;const wf=$('#winfr');if(wf)wf.hidden=camMode!==4;document.body.classList.toggle('winview',camMode===4);
  if(camMode===0||camMode===2){camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.15,innerWidth,innerHeight)}else camera.clearViewOffset();
  if(camMode===0){const h=S.hdg;tv.set(p.x-Math.sin(h)*58,p.y+11,p.z+Math.cos(h)*58);if(camSnap){camera.position.copy(tv);camSnap=false}else camera.position.lerp(tv,1-Math.exp(-dt*4));camera.up.set(0,1,0);fwd.set(0,0,-1).applyQuaternion(P.q);camera.lookAt(tv2.copy(p).addScaledVector(fwd,25).add(up.set(0,3,0)));camera.fov=60}
  else if(camMode===1){camera.position.copy(CK_EYE).applyQuaternion(P.q).add(p);camera.quaternion.copy(P.q).multiply(dq.setFromEuler(E.set(look.p,look.y,0,'YXZ')));camera.fov=look.f}
