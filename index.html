@@ -2184,7 +2184,7 @@ function updateTraffic(dt,t){
   a.m.position.set(a.x,a.y,a.z);a.m.rotation.set(0,-a.h,0,'YXZ');animA320(a.m,{flap:a.y<700?3:0,gear:a.y<700?1:0,spoil:0,ail:0,elev:0,rud:0,wheelSpd:0,n1:.6,rev:0,doors:{},lights:{nav:1,strobe:1,beacon:1,land:a.y<1500,taxi:0,wing:0,logo:1,cabin:1},night:TOD!=='day'},dt,t+a.L)}
  statics.forEach(m=>animA320(m,{flap:0,gear:1,spoil:0,ail:0,elev:0,rud:0,wheelSpd:0,n1:0,rev:0,doors:{L1:1},lights:{nav:1,strobe:0,beacon:0,land:0,taxi:0,wing:0,logo:1,cabin:1},night:TOD!=='day'},dt,t))}
 function updateTCAS(S){TCAS.list.length=0;let top=0,ra=0;
- for(const a of[...TRAFFIC,...FLOWS.filter(f=>f.vis),...AIP.list.filter(f=>f.vis)]){const dx=a.x-P.pos.x,dz=a.z-P.pos.z,r=Math.hypot(dx,dz);if(r>40*NM)continue;const dalt=(a.y-P.pos.y)*FT,vx=Math.sin(a.h)*a.spd-P.vel.x,vz=-Math.cos(a.h)*a.spd-P.vel.z,vy=a.vy-P.vel.y;
+ for(const a of[...TRAFFIC,...FLOWS.filter(f=>f.vis),...AIP.list.filter(f=>f.vis),...(typeof ONL!=='undefined'?ONL.list:[])]){const dx=a.x-P.pos.x,dz=a.z-P.pos.z,r=Math.hypot(dx,dz);if(r>40*NM)continue;const dalt=(a.y-P.pos.y)*FT,vx=Math.sin(a.h)*a.spd-P.vel.x,vz=-Math.cos(a.h)*a.spd-P.vel.z,vy=a.vy-P.vel.y;
   const r3=Math.hypot(r,dalt/FT),rd=(dx*vx+dz*vz+(a.y-P.pos.y)*vy)/Math.max(r3,1),tau=rd<0?-r3/rd:999;let lev=0;
   if(r<6*NM&&Math.abs(dalt)<1200)lev=1;if((tau<40||r<.6*NM)&&Math.abs(dalt)<850)lev=2;if(tau<25&&Math.abs(dalt)<600&&S.raft>1000)lev=3;if(P.onGround)lev=Math.min(lev,1);
   if(lev>top){top=lev;if(lev===3)ra=dalt<=0?1:-1}TCAS.list.push({x:a.x,z:a.z,r,dalt,vs:a.vy*196.85,lev})}
@@ -4478,7 +4478,7 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
  <section class="nm-st" data-s="home"><h1 class="nm-logo">SANTI <span>FS26</span></h1>
   <p class="sub nm-sub">Un archipiélago inventado, cinco aviones, cabina 3D, torre de control y tráfico real. Elegí cómo querés volar.</p>
   <div class="nm-grid">${modes}</div>
-  <div class="nm-row" style="margin-top:22px"><button class="nm-btn ghost" id="nm_keys">⌨ Controles</button><button class="nm-btn ghost" id="nm_set">⚙ Ajustes</button></div>
+  <div class="nm-row" style="margin-top:22px"><button class="nm-btn" id="nm_onl">🌐 Online</button><button class="nm-btn ghost" id="nm_keys">⌨ Controles</button><button class="nm-btn ghost" id="nm_set">⚙ Ajustes</button></div>
   <p class="nm-foot" id="best"></p></section>
  <section class="nm-st" data-s="hangar"><div class="nm-side"><button class="nm-btn ghost" id="nm_hb" style="padding:8px 14px;font-size:13px;margin-bottom:14px">← Volver</button>
    <h2 class="nm-h">Hangar</h2><p class="nm-p" id="nm_modeTxt"></p>${acs}
@@ -4512,6 +4512,7 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
  $('#nm_go').onclick=()=>{NMS.go();const f=MNU.after;MNU.after=null;if(f)f()};
  $('#nm_keys').onclick=()=>{NMS.click();$('#nm_km').classList.add('on')};$('#nm_kx').onclick=()=>{NMS.click();$('#nm_km').classList.remove('on')};
  // Ajustes del menú principal: una ventana propia que se cierra (en el avión sigue el panel de siempre)
+ $('#nm_onl').onclick=()=>{NMS.click();onlOpen()};
  $('#nm_set').onclick=()=>{NMS.click();const g=$('#gfxbox');if(g)$('#nm_sb').appendChild(g);$('#nm_sm').classList.add('on')};
  const sClose=()=>{const g=$('#gfxbox'),t=$('#t_opc');if(g&&t)t.appendChild(g);$('#nm_sm').classList.remove('on')};
  $('#nm_sx').onclick=()=>{NMS.click();sClose()};$('#nm_sm').onclick=e=>{if(e.target.id==='nm_sm')sClose()};$('#nm_km').onclick=e=>{if(e.target.id==='nm_km')$('#nm_km').classList.remove('on')};
@@ -4591,6 +4592,91 @@ function nmHangarFrame(dt){if(!HNG.on||!plane)return false;HNG.t+=dt;
  if(typeof animA320==='function')try{animA320(plane,{flap:0,gear:1,gearT:0,spoil:0,ail:0,elev:0,rud:0,wheelSpd:0,tilt:0,n1:0,rev:0,doors:P.doors||{},lights:NOLIGHTS,night:false},dt,HNG.t)}catch(e){}
  return true}
 nmBuild();
+
+</script>
+<script>
+'use strict';
+/* ===== MODO ONLINE (etapa 1): servidor global con Firebase Realtime Database =====
+ - cada jugador escribe su avión en planes/<uid> unas 5 veces por segundo (y se borra solo al desconectarse)
+ - los demás aviones se dibujan con interpolación suave, con su callsign arriba
+ - chat de radio global (msgs/global) que aparece en el registro de la radio */
+const ONL_CFG={apiKey:"AIzaSyBE1zeJLdQmozEQl6qupF92w__ftamoXdU",authDomain:"santi-fs26-online.firebaseapp.com",databaseURL:"https://santi-fs26-online-default-rtdb.firebaseio.com",
+ projectId:"santi-fs26-online",storageBucket:"santi-fs26-online.firebasestorage.app",messagingSenderId:"332771796697",appId:"1:332771796697:web:0dfe5b9bcb1a90f91280c8"};
+const ONL={on:false,uid:null,db:null,name:'',st:'off',others:{},list:[],sendT:0,t0:0,ref:null,models:{}};
+try{ONL.name=localStorage.getItem('sfs26_name')||''}catch(e){}
+const ONL_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
+function onlLoad(){if(window.firebase&&firebase.database)return Promise.resolve();const ld=f=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=ONL_SDK+f;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+f));document.head.appendChild(s)});
+ return ld('firebase-app-compat.js').then(()=>Promise.all([ld('firebase-auth-compat.js'),ld('firebase-database-compat.js')]))}
+function onlStatus(t,col){ONL.st=t;const e=document.getElementById('onl_st');if(e){e.textContent=t;e.style.color=col||'#a9b5d3'}onlHud()}
+async function onlConnect(){const inp=document.getElementById('onl_name'),nm=(inp&&inp.value||'').trim().slice(0,18);if(!nm){onlStatus('Poné tu nombre de piloto primero.','#ff8a7a');return}
+ ONL.name=nm;try{localStorage.setItem('sfs26_name',nm)}catch(e){}
+ onlStatus('Conectando…');try{await onlLoad();if(!firebase.apps.length)firebase.initializeApp(ONL_CFG);const cr=await firebase.auth().signInAnonymously();ONL.uid=cr.user.uid;ONL.db=firebase.database();
+  ONL.ref=ONL.db.ref('planes/'+ONL.uid);ONL.ref.onDisconnect().remove();ONL.t0=Date.now();ONL.on=true;
+  const pl=ONL.db.ref('planes');pl.on('child_added',onlRemote);pl.on('child_changed',onlRemote);pl.on('child_removed',s=>onlDrop(s.key));
+  ONL.db.ref('msgs/global').limitToLast(15).on('child_added',onlMsg);
+  ONL.db.ref('.info/connected').on('value',s=>{if(!ONL.on)return;onlStatus(s.val()?'Conectado al servidor global ✓':'Sin conexión, reintentando…',s.val()?'#3ef07a':'#ffb21e')});
+  onlSend(true);onlList()}
+ catch(e){ONL.on=false;onlStatus('Error: '+(e&&e.message||e)+' (¿activaste el inicio anónimo y las reglas?)','#ff8a7a')}}
+function onlDisconnect(){if(!ONL.on)return;try{ONL.ref&&ONL.ref.remove();ONL.db.ref('planes').off();ONL.db.ref('msgs/global').off();firebase.auth().signOut()}catch(e){}
+ for(const k in ONL.others)onlDrop(k);ONL.on=false;onlStatus('Desconectado.');onlList()}
+/* --- mi avión --- */
+const ONL_E=new THREE.Euler();
+function onlSend(force){if(!ONL.on||!ONL.ref)return;const fly=typeof running!=='undefined'&&running&&plane&&ACT;
+ if(!fly){ONL.ref.set({n:ONL.name,fly:false,t:firebase.database.ServerValue.TIMESTAMP});return}
+ ONL_E.setFromQuaternion(P.q,'YXZ');const L=LIGHTS,lb=(L.nav?1:0)|(L.beacon?2:0)|(L.strobe?4:0)|(L.land?8:0)|(L.taxi?16:0)|(L.logo?32:0),n=nearestApt();
+ ONL.ref.set({n:ONL.name,fly:true,cs:CS(),ty:ACT.key,lv:typeof livKeyFor==='function'?livKeyFor(ACT.key):'iara',x:+P.pos.x.toFixed(1),y:+P.pos.y.toFixed(1),z:+P.pos.z.toFixed(1),
+  ex:+ONL_E.x.toFixed(4),ey:+ONL_E.y.toFixed(4),ez:+ONL_E.z.toFixed(4),v:+(P.vel?P.vel.length():0).toFixed(1),vy:+(P.vel?P.vel.y:0).toFixed(1),g:+(P.gear||0).toFixed(2),f:+(P.flap||0).toFixed(2),l:lb,
+  gnd:!!P.onGround,apt:n.r?n.r.code:'',t:firebase.database.ServerValue.TIMESTAMP})}
+/* --- los otros --- */
+function onlLabel(text){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle='rgba(8,12,24,.75)';g.beginPath();g.roundRect?g.roundRect(4,8,248,48,14):g.rect(4,8,248,48);g.fill();
+ g.font='bold 26px B612, Arial';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#7fe0ff';g.fillText(text,128,32);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),sizeAttenuation:false,depthTest:false,transparent:true}));s.scale.set(.14,.035,1);s.renderOrder=10;return s}
+function onlRemote(s){const k=s.key,d=s.val();if(!d||k===ONL.uid)return;let o=ONL.others[k];
+ if(!o){o=ONL.others[k]={k,buf:[],m:null,key:'',lab:null,x:0,y:0,z:0,h:0,vy:0}}o.d=d;o.seen=performance.now();
+ if(!d.fly){if(o.m)o.m.visible=false;onlList();return}
+ const key=d.ty+'|'+d.lv;if(o.key!==key){if(o.m){scene.remove(o.m)}let m;try{m=buildA320(LIVERIES[d.lv]?d.lv:'iara',false,TYPES[d.ty]?d.ty:'a320')}catch(e){m=buildA320('iara',false,'a320')}scene.add(m);o.m=m;o.key=key;
+  if(PLANES[ACT&&ACT.key]&&typeof useNose==='function'&&ACT.key!=='pc12')useNose(ACT.key)}
+ if(!o.lab||o.labT!==d.cs){if(o.lab)scene.remove(o.lab);o.lab=onlLabel(d.cs||d.n);o.labT=d.cs;scene.add(o.lab)}
+ o.buf.push({t:performance.now(),x:d.x,y:d.y,z:d.z,ex:d.ex,ey:d.ey,ez:d.ez,g:d.g,f:d.f,l:d.l,v:d.v,vy:d.vy,gnd:d.gnd});if(o.buf.length>8)o.buf.shift();onlList()}
+function onlDrop(k){const o=ONL.others[k];if(!o)return;if(o.m)scene.remove(o.m);if(o.lab)scene.remove(o.lab);delete ONL.others[k];onlList()}
+const aLerp=(a,b,t)=>a+wrap(b-a)*t;
+function onlTick(dt,t){if(!ONL.on)return;const now=performance.now();
+ ONL.sendT-=dt;if(ONL.sendT<=0){ONL.sendT=running?.2:2;onlSend()}
+ ONL.list.length=0;const rt=now-280;
+ for(const k in ONL.others){const o=ONL.others[k];if(now-o.seen>15000){onlDrop(k);continue}if(!o.m||!o.d.fly||!o.buf.length)continue;
+  const B=o.buf;let a=B[0],b=B[B.length-1],f=0;for(let i=0;i<B.length-1;i++)if(B[i].t<=rt&&B[i+1].t>=rt){a=B[i];b=B[i+1];f=(rt-a.t)/Math.max(1,b.t-a.t);break}
+  if(rt>b.t){a=b;f=0}const ex=Math.min(1,(rt-b.t)/1000);
+  const x=lerp(a.x,b.x,f),y=lerp(a.y,b.y,f),z=lerp(a.z,b.z,f);o.m.position.set(x,y,z);o.m.rotation.set(aLerp(a.ex,b.ex,f),aLerp(a.ey,b.ey,f),aLerp(a.ez,b.ez,f),'YXZ');o.m.visible=true;
+  o.x=x;o.y=y;o.z=z;o.vy=b.vy||0;o.h=-o.m.rotation.y;ONL.list.push(o);
+  if(o.lab){o.lab.position.set(x,y+(TYPES[o.d.ty]?TYPES[o.d.ty].GH*2.6+8:20),z);o.lab.visible=Math.hypot(x-camera.position.x,z-camera.position.z)<25000}
+  const l=b.l||0;animA320(o.m,{flap:b.f||0,gear:b.g===undefined?1:b.g,spoil:0,ail:0,elev:0,rud:0,wheelSpd:b.gnd?b.v||0:0,tilt:b.gnd?0:1,n1:b.v>2?.6:.25,rev:0,doors:{},
+   lights:{nav:l&1,beacon:l&2,strobe:l&4,land:l&8,taxi:l&16,wing:0,logo:l&32,cabin:1},night:TOD!=='day'},dt,t)}}
+/* --- radio (chat) --- */
+function onlMsg(s){const m=s.val();if(!m||!m.txt)return;if(m.t&&m.t<ONL.t0-60000)return;const me=m.uid===ONL.uid;atcLog((m.apt?'['+m.apt+'] ':'')+(m.cs||m.n||'Piloto'),m.txt,me?'#3fd8ff':'#ffd166');if(!me&&typeof sayES==='function'&&running)sayES((m.cs||'')+', '+m.txt)}
+function onlSay(txt){txt=String(txt||'').trim().slice(0,140);if(!txt||!ONL.on)return;const n=running?nearestApt():null;
+ ONL.db.ref('msgs/global').push({uid:ONL.uid,n:ONL.name,cs:running&&ACT?CS():ONL.name,apt:n&&n.r?n.r.code:'',txt,t:firebase.database.ServerValue.TIMESTAMP})}
+/* --- interfaz --- */
+function onlList(){const box=document.getElementById('onl_list');const arr=Object.values(ONL.others);
+ if(box)box.innerHTML=ONL.on?(`<div class="onl-me">✈ ${esc(ONL.name)} (vos)</div>`+(arr.length?arr.map(o=>`<div>${o.d.fly?'✈':'·'} <b>${esc(o.d.n||'Piloto')}</b> ${o.d.fly?esc(o.d.cs||'')+' · '+(TYPES[o.d.ty]?TYPES[o.d.ty].name:'')+(o.d.apt?' · cerca de '+esc(o.d.apt):''):'en el menú'}</div>`).join(''):'<div style="color:#7f8db0">Todavía no hay nadie más conectado.</div>')):'';onlHud()}
+function onlHud(){const h=document.getElementById('onl_hud');if(!h)return;h.hidden=!ONL.on;const c=document.getElementById('onl_cnt');if(c)c.textContent='🌐 '+(Object.keys(ONL.others).length+1)+' en línea'}
+function onlUI(){if(document.getElementById('onl_m'))return;
+ const st=document.createElement('style');st.textContent=`#onl_m{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(3,6,14,.6);font-family:'Sora',system-ui,sans-serif}
+#onl_m.on{display:flex}#onl_m .box{width:min(440px,92vw);max-height:86vh;overflow:auto;padding:22px;border-radius:22px;color:#e8eefc;background:linear-gradient(170deg,rgba(18,24,44,.97),rgba(12,16,30,.97));border:1px solid rgba(255,255,255,.12)}
+#onl_m h2{margin:0 0 4px;font-size:26px;background:linear-gradient(90deg,#7fb2ff,#a77bff,#ff6fb5);-webkit-background-clip:text;background-clip:text;color:transparent}#onl_m p{color:#9aa8c9;font-size:13px;margin:0 0 14px}
+#onl_m input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;font-weight:700;color:#fff;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.3);outline:none;margin-bottom:10px}
+#onl_m .row{display:flex;gap:8px;flex-wrap:wrap}#onl_st{font-size:13px;margin:10px 0}#onl_list{font-size:13px;line-height:1.7;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);min-height:20px}#onl_list .onl-me{color:#3fd8ff}
+#onl_hud{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:30;display:flex;gap:6px;align-items:center;font:12px 'Sora',system-ui,sans-serif;color:#e8eefc}#onl_hud[hidden]{display:none}
+#onl_hud span{padding:4px 10px;border-radius:99px;background:rgba(10,16,32,.8);border:1px solid rgba(127,224,255,.35)}#onl_hud input{width:230px;font:inherit;color:#fff;padding:5px 10px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(10,16,32,.8);outline:none}
+#menu:not([hidden])~#onl_hud{display:none}`;document.head.appendChild(st);
+ const m=document.createElement('div');m.id='onl_m';m.innerHTML=`<div class="box"><h2>🌐 Online</h2><p>Entrá al servidor global: vas a ver a los otros pilotos volando en tiempo real y podés hablar por la radio. Para volar solo, cerrá esta ventana.</p>
+ <input id="onl_name" maxlength="18" placeholder="Tu nombre de piloto" autocomplete="off"><div class="row"><button class="nm-btn" id="onl_go">Conectarme</button><button class="nm-btn ghost" id="onl_off">Desconectarme</button><button class="nm-btn ghost" id="onl_x">Cerrar</button></div>
+ <div id="onl_st">Desconectado.</div><div id="onl_list"></div></div>`;document.body.appendChild(m);
+ const h=document.createElement('div');h.id='onl_hud';h.hidden=true;h.innerHTML=`<span id="onl_cnt">🌐 1 en línea</span><input id="onl_in" maxlength="140" placeholder="Radio: escribí y Enter…">`;document.body.appendChild(h);
+ const nm=document.getElementById('onl_name');nm.value=ONL.name;for(const el of[nm,document.getElementById('onl_in')])el.addEventListener('keydown',e=>e.stopPropagation());
+ document.getElementById('onl_go').onclick=onlConnect;document.getElementById('onl_off').onclick=onlDisconnect;document.getElementById('onl_x').onclick=()=>m.classList.remove('on');
+ nm.addEventListener('keydown',e=>{if(e.key==='Enter')onlConnect()});
+ const ci=document.getElementById('onl_in');ci.addEventListener('keydown',e=>{if(e.key==='Enter'){onlSay(ci.value);ci.value='';ci.blur()}if(e.key==='Escape')ci.blur()});
+ addEventListener('beforeunload',()=>{try{ONL.ref&&ONL.ref.remove()}catch(e){}})}
+function onlOpen(){onlUI();document.getElementById('onl_m').classList.add('on');onlList();if(ONL.on)onlStatus(ONL.st==='off'?'Conectado ✓':ONL.st,'#3ef07a')}
 
 </script>
 <script>
@@ -4821,7 +4907,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(P.gate&&!P.push&&Math.hypot(P.pos.x-P.gate.x,P.pos.z-P.gate.z)>40)P.gate=null;
   plane.position.copy(P.pos);plane.quaternion.copy(P.q);
   E.setFromQuaternion(P.q,'YXZ');
-  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);stormTick(dt);ccTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,steer:P.onGround?P.steerA||0:0,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
+  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);stormTick(dt);ccTick(dt);onlTick(dt,t);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,steer:P.onGround?P.steerA||0:0,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
   const gy=gAt(P.pos.x,P.pos.z),agl=P.pos.y-GH-gy;
   updPapi();updCam(dt,S);updateCockpit(S,dt);SND.update(S);if(frameN%10===0){updFCU();syncPanel()}
   if(!$('#mcdu').hidden&&(MCDU.dirty||frameN%10===0)){const mg=$('#mcs').getContext('2d');drawMCDUScreen(mg,0,0,480,300);MCDU.dirty=true}
