@@ -988,13 +988,14 @@ function buildA380(livKey='iara',hi=true){
  // motor 1 = el de afuera izquierdo ... motor 4 = el de afuera derecho
  P.fanMap=P.fans.map(f=>{const x=f.parent.position.x;return x<-14?0:x<0?1:x<14?2:3});
  /* --- deriva gigante + timón --- */
- const VF=y=>{const f=(y-2.6)/9.5;return{le:[0,y,lerp(10.6,18.4,f)],cd:[0,0,1],td:[1,0,0],ch:lerp(9.0,3.1,f),t:lerp(.11,.09,f)}};
- add(loft([VF(2.4),VF(12.1)],0,.68,{n:hi?14:8}),M.tail);P.rud=mov(VF,2.6,12.0,.68,1,.68,'mid',M.tailC,null,'rud');
- add(loft([{le:[0,2.75,6.5],cd:[0,.2,1],td:[1,0,0],ch:4.6,t:.09},{le:[0,3.3,10.6],cd:[0,0,1],td:[1,0,0],ch:1.2,t:.09}],0,1,{n:6}),M.tail);
+ // la deriva va bien atrás: el borde de fuga llega casi al final del fuselaje
+ const VF=y=>{const f=(y-2.0)/10.1;return{le:[0,y,lerp(13.2,21.2,f)],cd:[0,0,1],td:[1,0,0],ch:lerp(9.6,3.3,f),t:lerp(.11,.09,f)}};
+ add(loft([VF(1.9),VF(12.1)],0,.68,{n:hi?14:8}),M.tail);P.rud=mov(VF,2.1,12.0,.68,1,.68,'mid',M.tailC,null,'rud');
+ add(loft([{le:[0,2.75,9.0],cd:[0,.2,1],td:[1,0,0],ch:4.8,t:.09},{le:[0,3.2,13.2],cd:[0,0,1],td:[1,0,0],ch:1.2,t:.09}],0,1,{n:6}),M.tail);
  const navT=lightSprite(0xffffff,1.2);navT.position.set(0,1.17,Z(18.9));ext.add(navT);P.lights.navT=navT;
  const stT=lightSprite(0xffffff,2.8);stT.position.set(0,1.2,Z(19));ext.add(stT);P.lights.strobe.push(stT);
  P.lights.beacon=[lightSprite(0xff2020,2),lightSprite(0xff2020,2)];P.lights.beacon[0].position.set(0,3.4,0);P.lights.beacon[1].position.set(0,-2.95,-2);P.lights.beacon.forEach(b=>ext.add(b));
- const logo=lightSprite(0xfff4d0,3);logo.position.set(0,8,16);logo.visible=false;ext.add(logo);P.lights.logo=logo;
+ const logo=lightSprite(0xfff4d0,3);logo.position.set(0,8,19.5);logo.visible=false;ext.add(logo);P.lights.logo=logo;
  /* --- tren: nariz (2), dos patas en las alas (4 ruedas c/u) y dos en el fuselaje (6 ruedas c/u) --- */
  const CY=-T.GH/T.k,WR=.48;
  const cyl=(r,h,mat,par)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,hi?14:8),mat);par.add(m);return m};
