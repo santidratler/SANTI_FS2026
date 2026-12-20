@@ -331,20 +331,20 @@ const NAVDB=[];
 function buildNavDB(){
  const syl=['TA','KU','RO','MI','NE','LA','SU','PE','DO','VI','GA','TO','RI','BE','NA','SO','KE','LU','MA','PI'],used=new Set();SEED=4242;
  const name=()=>{let n;do{n=syl[rnd()*20|0]+syl[rnd()*20|0]+'BDFGKLMNPRSTVX'[rnd()*14|0]}while(used.has(n));used.add(n);return n};
- for(let gx=-66000;gx<=66000;gx+=12000)for(let gz=-66000;gz<=66000;gz+=12000){const x=gx+(rnd()-.5)*6000,z=gz+(rnd()-.5)*6000;
-  if(RWY.some(r=>Math.hypot(x-r.cx,z-r.cz)<8000))continue;NAVDB.push({id:name(),x,z,type:'wpt'})}
  for(const e of ENDS){const fx=(d)=>[e.tx-e.ax*d,e.tz-e.az*d];
   let[x,z]=fx(15*NM);NAVDB.push({id:name(),x,z,type:'iaf',end:e});
   const sfx=NAVDB.some(w=>w.id==='CI'+e.name)?e.r.code[2]:'';
   [x,z]=fx(10*NM);NAVDB.push({id:'CI'+e.name+sfx,x,z,type:'if',end:e});
   [x,z]=fx(5*NM);NAVDB.push({id:'FF'+e.name+sfx,x,z,type:'faf',end:e});
   const dx=e.tx+e.ax*(e.r.len+8*NM),dz=e.tz+e.az*(e.r.len+8*NM);NAVDB.push({id:name(),x:dx,z:dz,type:'dep',end:e})}
- // puntos en la zona nueva del mapa (para llegar a la Isla Soleada)
- for(let gx=-96000;gx<=96000;gx+=12000)for(let gz=-96000;gz<=96000;gz+=12000){if(Math.abs(gx)<=66000&&Math.abs(gz)<=66000)continue;const x=gx+(rnd()-.5)*6000,z=gz+(rnd()-.5)*6000;
-  if(RWY.some(r=>Math.hypot(x-r.cx,z-r.cz)<9000))continue;NAVDB.push({id:name(),x,z,type:'wpt'})}
- // puntos para las rutas largas del mapa grande (norte y sur)
- for(let gx=-120000;gx<=240000;gx+=24000)for(let gz=-360000;gz<=300000;gz+=24000){if(Math.abs(gx)<=96000&&Math.abs(gz)<=96000)continue;const x=gx+(rnd()-.5)*9000,z=gz+(rnd()-.5)*9000;
-  if(RWY.some(r=>Math.hypot(x-r.cx,z-r.cz)<10000))continue;NAVDB.push({id:name(),x,z,type:'wpt'})}
+ // puntos de notificación como en la vida real: en el límite del área terminal (TMA) de cada aeropuerto
+ // y sobre las aerovías que unen aeropuertos vecinos; nada de puntos sueltos por todos lados
+ const big=APTS.filter(r=>r.kind!=='aerodrome'),far=(x,z,m)=>NAVDB.every(w=>Math.hypot(w.x-x,w.z-z)>m)&&RWY.every(r=>Math.hypot(r.cx-x,r.cz-z)>8*NM);
+ for(const r of big){const R=(r.kind==='intl'||r.kind==='mega'||r.kind==='hub'?35:28)*NM,o=rnd()*Math.PI/2;
+  for(let k=0;k<4;k++){const b=o+k*Math.PI/2,x=r.cx+Math.sin(b)*R,z=r.cz-Math.cos(b)*R;if(far(x,z,9*NM))NAVDB.push({id:name(),x,z,type:'wpt',tma:r.code})}}
+ const link=new Set();for(const A of big){big.filter(B=>B.code!==A.code).map(B=>[B,Math.hypot(B.cx-A.cx,B.cz-A.cz)]).sort((p,q)=>p[1]-q[1]).slice(0,4).forEach(([B,d])=>{
+  const key=[A.code,B.code].sort().join('-');if(link.has(key)||d>240*NM)return;link.add(key);const n=Math.floor((d-50*NM)/(40*NM));
+  for(let k=1;k<=n;k++){const t=k/(n+1),x=lerp(A.cx,B.cx,t),z=lerp(A.cz,B.cz,t);if(far(x,z,12*NM))NAVDB.push({id:name(),x,z,type:'wpt',awy:key})}})}
  // aproximación visual a la pista 27 de Bahía Soleada: entra a la bahía por el sur y gira tarde a final (la colina del este tapa la recta)
  const C=SUN;for(const e of ENDS){if(!e.r.visual||e.e!==0)continue;
   e.vis=[['SOL1',C.cx+16000,C.cz+17000,3500,'210'],['SOL2',C.cx+10000,C.cz+11200,2800,'190'],['SOL3',C.cx+8800,C.cz+5600,2000,'170'],['SOL4',C.cx+6000,C.cz+2400,1300,'150'],['SOL5',C.cx+3700,C.cz-2200,550,'140']]
@@ -1957,7 +1957,7 @@ function genRoute(from,to,crz){
  const brg=Math.atan2(B.cx-A.cx,-(B.cz-A.cz));let dep=ENDS.filter(e=>e.r===A).sort((a,b)=>Math.abs(wrap(a.hdg*D2R-brg))-Math.abs(wrap(b.hdg*D2R-brg)))[0];
  if(P.onGround){const near=ENDS.filter(e=>e.r===A).sort((a,b)=>Math.hypot(a.tx-P.pos.x,a.tz-P.pos.z)-Math.hypot(b.tx-P.pos.x,b.tz-P.pos.z))[0];if(A===B)dep=near}
  const depFix=NAVDB.find(w=>w.type==='dep'&&w.end===dep),wpts=NAVDB.filter(w=>w.type==='wpt');
- const cost=(a,b)=>{const d=Math.hypot(a.x-b.x,a.z-b.z);if(d>26000)return 1e12;let c=d;for(const s of STORMS)if(segD(s.x,s.z,a.x,a.z,b.x,b.z)<s.r*1.15)c+=40000;return c};
+ const cost=(a,b)=>{const d=Math.hypot(a.x-b.x,a.z-b.z);if(d>125*NM)return 1e12;let c=d;for(const s of STORMS)if(segD(s.x,s.z,a.x,a.z,b.x,b.z)<s.r*1.15)c+=40000;return c};
  const solve=goal=>{const nodes=[depFix,...wpts,goal],n=nodes.length,dist=new Array(n).fill(1e12),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[0]=0;
   for(let it=0;it<n;it++){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&(u<0||dist[i]<dist[u]))u=i;if(u<0||dist[u]>=1e12)break;done[u]=true;if(u===n-1)break;
    for(let v=0;v<n;v++)if(!done[v]){let c=cost(nodes[u],nodes[v]);if(v===n-1){const e=goal.end,ix=nodes[u].x-goal.x,iz=nodes[u].z-goal.z,al=-(ix*e.ax+iz*e.az);if(al<0)c+=25000}c=dist[u]+c*(v===n-1||u===0?1:1.05);if(c<dist[v]){dist[v]=c;prev[v]=u}}}
