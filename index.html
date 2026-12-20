@@ -190,7 +190,7 @@ function ridge(x,y,o=5){let s=0,a=.5,n=0;for(let k=0;k<o;k++){const r=1-Math.abs
 let SEED=7;const rnd=()=>(SEED=(SEED*16807)%2147483647)/2147483647;
 
 /* Isla Nevada (Snow Island): valle con fiordo y río; ejes: s a lo largo del valle (rumbo 030), c lateral (+ = este) */
-const NEV={cx:84000,cz:-80000,dx:.5,dz:-.866,rx:.866,rz:.5,R:20000,
+const NEV={cx:60000,cz:230000,dx:.5,dz:-.866,rx:.866,rz:.5,R:20000,
  peaks:[[7600,6900,1800,1500],[-3500,4200,1500,1350],[4200,-4300,1400,1250],[-7500,-3800,1600,1150],[10500,-2600,1200,900],[1200,5600,1300,1100],[-9500,3600,1300,900],[6500,-6200,1100,800]]};
 const nevS=(x,z)=>(x-NEV.cx)*NEV.dx+(z-NEV.cz)*NEV.dz,nevC=(x,z)=>(x-NEV.cx)*NEV.rx+(z-NEV.cz)*NEV.rz;
 const nevXZ=(s,c)=>[NEV.cx+NEV.dx*s+NEV.rx*c,NEV.cz+NEV.dz*s+NEV.rz*c];
@@ -199,8 +199,8 @@ const nevRiverC=s=>-650+170*Math.sin(s/880)+110*Math.sin(s/2300+2);
 /* aeropuertos: en coordenadas locales del aeropuerto, -z = rumbo de la pista, +x = derecha */
 const RWY=[
  {name:'Isla Grande',code:'SAIG',cx:0,cz:0,hdg:0,len:3400,wid:45,elev:15,ends:['36','18'],gates:[-220,-60,100],dd:-400,kind:'regional',main:true},
- {name:'Isla Norte',code:'SAIN',cx:52000,cz:-42000,hdg:90,len:3200,wid:45,elev:120,ends:['09','27'],gates:[-60,100],dd:-240,kind:'regional',main:true},
- {name:'Isla Sur',code:'SAIS',cx:-46000,cz:40000,hdg:140,len:3300,wid:45,elev:40,ends:['14','32'],gates:[-60,100],dd:-240,kind:'regional',main:true},
+ {name:'Isla Norte',code:'SAIN',cx:45000,cz:-150000,hdg:90,len:3200,wid:45,elev:120,ends:['09','27'],gates:[-60,100],dd:-240,kind:'regional',main:true},
+ {name:'Isla Sur',code:'SAIS',cx:-40000,cz:140000,hdg:140,len:3300,wid:45,elev:40,ends:['14','32'],gates:[-60,100],dd:-240,kind:'regional',main:true},
  {name:'Aurora Internacional',code:'SAAU',cx:56000,cz:50000,hdg:90,len:3600,wid:60,elev:8,ends:['09R','27L'],gates:[-660,-540,-420,-300,-180,-60,60,180,300,420,540,660],kind:'intl',main:true,cross:[-1300,0,1300]},
  {name:'Aurora Internacional',code:'SAAU',cx:56000,cz:48700,hdg:90,len:3400,wid:45,elev:8,ends:['09L','27R'],gates:[],kind:'intl2',main:false,cross:[-1300,0,1300]},
  {name:'Los Cerros',code:'SALC',cx:-37000,cz:-27000,hdg:20,len:1100,wid:25,elev:95,ends:['02','20'],gates:[],kind:'aerodrome',surface:'grass',main:true},
@@ -213,13 +213,19 @@ const RWY=[
  {name:'Bahía Soleada',code:'SABS',cx:-87500,cz:-74200,hdg:270,len:2400,wid:45,elev:12,ends:['27','09'],gates:[-60,100],kind:'regional',main:true,visual:true,a320only:true},
  {name:'Aurelia Resort',code:'SAAR',cx:-88800,cz:-68800,hdg:90,len:900,wid:23,elev:6,ends:['09','27'],gates:[],kind:'aerodrome',surface:'asphalt',main:true,resort:true,ctl:'SABS'},
  // Isla Nevada: aeropuerto regional en el valle del fiordo (pista resbalosa, ILS) y un aeródromo de montaña con pista de nieve (solo PC-12)
- {name:'Puerto Glaciar',code:'SAPG',cx:84750,cz:-81299,hdg:30,len:2700,wid:45,elev:30,ends:['03','21'],gates:[-60,100],kind:'regional',main:true,snow:true,slip:.25},
+ {name:'Puerto Glaciar',code:'SAPG',cx:60750,cz:228701,hdg:30,len:2700,wid:45,elev:30,ends:['03','21'],gates:[-60,100],kind:'regional',main:true,snow:true,slip:.25},
  // Estrella del Norte Internacional: el gigante del noreste, cuatro pistas paralelas y 26 puertas (5 de dos pisos)
- {name:'Estrella del Norte',code:'SAEN',cx:90000,cz:-25000,hdg:66,len:4200,wid:60,elev:10,ends:['07L','25R'],gates:[],kind:'mega',main:true},
+ {name:'Estrella del Norte',code:'SAEN',cx:30000,cz:-300000,hdg:66,len:4200,wid:60,elev:10,ends:['07L','25R'],gates:[],kind:'mega',main:true},
  {name:'Estrella del Norte',code:'SAEN',at:[-1500,0],hdg:66,len:4000,wid:60,elev:10,ends:['06R','24L'],gates:[],kind:'megax',main:false},
  {name:'Estrella del Norte',code:'SAEN',at:[2400,0],hdg:66,len:4000,wid:60,elev:10,ends:['07R','25L'],gates:[],kind:'megax',main:false},
  {name:'Estrella del Norte',code:'SAEN',at:[-2700,0],hdg:66,len:2400,wid:45,elev:10,ends:['06L','24R'],gates:[],kind:'megax',main:false,a320only:true},
- {name:'Cerro Nevado',code:'SACN',cx:91103,cz:-81903,hdg:150,len:780,wid:25,elev:960,ends:['15','33'],gates:[],kind:'aerodrome',surface:'snow',main:true,snow:true,slip:.4,noCorr:true,ctl:'SAPG'}];
+ // archipiélago del norte, alrededor de Estrella del Norte
+ {name:'Cabo Frío',code:'SACF',cx:-25000,cz:-272000,hdg:120,len:2600,wid:45,elev:30,ends:['12','30'],gates:[-60,100],kind:'regional',main:true},
+ {name:'Bahía Polar',code:'SABP',cx:78000,cz:-282000,hdg:40,len:2800,wid:45,elev:15,ends:['04','22'],gates:[-60,100],kind:'regional',main:true},
+ {name:'Isla Faro',code:'SAIF',cx:8000,cz:-338000,hdg:90,len:2400,wid:45,elev:20,ends:['09','27'],gates:[-60,100],kind:'regional',main:true},
+ // Los Altos Internacional: isla de estepa al este; la pista arranca justo donde termina el barranco
+ {name:'Los Altos Internacional',code:'SALT',cx:212000,cz:58000,hdg:250,len:3200,wid:45,elev:190,ends:['25','07'],gates:[-300,-180,-60,60,180],dd:-460,kind:'regional',main:true,cliff:0},
+ {name:'Cerro Nevado',code:'SACN',cx:67103,cz:228097,hdg:150,len:780,wid:25,elev:960,ends:['15','33'],gates:[],kind:'aerodrome',surface:'snow',main:true,snow:true,slip:.4,noCorr:true,ctl:'SAPG'}];
 RWY.forEach(r=>{const h=r.hdg*D2R;r.dx=Math.sin(h);r.dz=-Math.cos(h);r.rx=-r.dz;r.rz=r.dx});
 const aptW=(r,lx,lz)=>[r.cx+r.rx*lx-r.dx*lz,r.cz+r.rz*lx-r.dz*lz];
 function rwyEnd(r,e){const ax=e?-r.dx:r.dx,az=e?-r.dz:r.dz;return{r,e,name:r.ends[e],ax,az,tx:r.cx-ax*r.len/2,tz:r.cz-az*r.len/2,hdg:(r.hdg+(e?180:0))%360,elev:r.elev}}
@@ -228,8 +234,12 @@ const ENDS=[];RWY.forEach(r=>{ENDS.push(rwyEnd(r,0),rwyEnd(r,1))});
 const aptByCode=c=>RWY.find(r=>r.code===c&&r.main);
 const APTS=RWY.filter(r=>r.main);
 const CITY={x:47500,z:59000,w:6000,l:4200};
+// Isla de Los Altos: meseta de estepa a ~200 m que termina en un barranco sobre el mar
+const ALT=(()=>{const r=RWY.find(q=>q.code==='SALT'),e=rwyEnd(r,r.cliff),c=aptW(r,3600,-300);return{r,tx:e.tx,tz:e.tz,ax:e.ax,az:e.az,cx:r.cx+r.dx*3800,cz:r.cz+r.dz*3800,R:9500,city:{x:c[0],z:c[1],w:2600,l:2000}}})();
+const altZone=(x,z)=>Math.hypot(x-ALT.cx,z-ALT.cz)<ALT.R*1.5;
 
-const ISL=[[0,-4000,15000],[52500,-43000,13000],[-46000,40500,13000],[30000,22000,10000],[-38000,-28000,11000],[-8000,52000,8000],[58000,8000,9000],[-62000,-4000,8500],[18000,-58000,8000],[-22000,12000,6500],[26000,-22000,6000],[54000,55000,17000,1],[-12500,-42500,12500],[90000,-25000,12500]];
+const ISL=[[0,-4000,15000],[45500,-151000,13000],[-40000,140500,13000],[30000,22000,10000],[-38000,-28000,11000],[-8000,52000,8000],[58000,8000,9000],[-62000,-4000,8500],[18000,-58000,8000],[-22000,12000,6500],[26000,-22000,6000],[54000,55000,17000,1],[-12500,-42500,12500],[30000,-300000,12500],
+ [-25000,-272500,8000],[78000,-282500,8500],[8000,-338500,7000],[45000,-325000,4000],[-5000,-306000,3500],[58000,-252000,4200],[-48000,-300000,3800]];
 const SUN={city:{x:-92600,z:-74700,w:2800,l:1500},cx:-88000,cz:-72000,R:11000,by:6000,Rb:7000,sm:{x:-88800,z:-68800,rx:2400,rz:1400},
  hills:[[-90500,-79200,1900,300],[-85500,-79600,1700,240],[-81500,-75200,1300,420],[-95500,-73500,1400,160],[-79500,-69500,1100,120]]};
 // "m" de la Isla Soleada (0 en el mar, 1 tierra adentro): costa casi donde termina la forma geométrica
@@ -263,11 +273,12 @@ function segD(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,t=clamp(((px-ax)*vx+(pz
 function rawH(x,z){
  let m=0,beach=0;const p=.72+.56*fbm(x/3500+50,z/3500-20,4);
  for(const[ix,iz,r,bf]of ISL){const e=1-Math.hypot(x-ix,z-iz)*(bf?(.86+.28*fbm(x/5000,z/5000,3)):p)/r;if(e>m){m=e;beach=bf||0}}
- let sunny=false,snowy=false;{const sm=sunM(x,z);if(sm>m){m=sm;sunny=true}}{const nm=nevM(x,z);if(nm>m){m=nm;sunny=false;snowy=true}}
+ let sunny=false,snowy=false,alt=false;{const sm=sunM(x,z);if(sm>m){m=sm;sunny=true}}{const da=Math.hypot(x-ALT.cx,z-ALT.cz);if(da<ALT.R*1.6){const am=1-da*(.8+.4*fbm(x/4200+9,z/4200,3))/ALT.R;if(am>m){m=am;alt=true;sunny=false}}}{const nm=nevM(x,z);if(nm>m){m=nm;sunny=false;snowy=true}}
  m=clamp(m,0,1);let mnt=1;
  for(const r of RWY){if(r.noCorr)continue;const L=r.len/2+22000;mnt*=smooth(clamp((segD(x,z,r.cx-r.dx*L,r.cz-r.dz*L,r.cx+r.dx*L,r.cz+r.dz*L)-900)/2600,0,1))}
  let h;
  if(snowy)h=nevH(x,z,m,mnt);
+ else if(alt)h=-60+262*smooth(clamp(m*2.6,0,1))+(fbm(x/1900,z/1900,3)-.5)*46*smooth(clamp(m*3,0,1))+(fbm(x/420,z/420,2)-.5)*6;
  else if(sunny)h=lerp(-70,-24+60*smooth(clamp(m*1.6,0,1))+sunHills(x,z)*smooth(clamp(m*1.8,0,1))+(fbm(x/700,z/700,3)-.5)*12,smooth(clamp(m/.2,0,1)));
  else if(beach){h=-26+62*smooth(clamp(m*1.6,0,1))+m*m*ridge(x/5200,z/5200)*500*mnt+(fbm(x/700,z/700,3)-.5)*14;
   const dm=Math.hypot(x-55000,z-63500);h+=1350*Math.exp(-dm*dm/(2*2700*2700))*(.75+.25*ridge(x/1800,z/1800))}
@@ -278,16 +289,36 @@ function rawH(x,z){
   const t=ad?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+(r.noCorr?1000:400))),Math.max(0,Math.abs(lc-40)-220)):r.kind==='hub'?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-400)-1500)):Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-(r.kind==='intl'?200:150))-(r.kind==='intl'?800:600)));
   const B=ad?900:1600;if(t<B)h=lerp(h,r.elev,smooth(1-t/B));
   if(r.kind==='mega'){const tm=Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+900)),Math.max(0,Math.abs(lc+100)-3400));if(tm<2200)h=lerp(h,r.elev,smooth(1-tm/2200))}}
+ {const C=ALT.city;if(Math.abs(x-C.x)<C.w/2+600&&Math.abs(z-C.z)<C.l/2+600){const t=Math.max(Math.abs(x-C.x)-C.w/2,Math.abs(z-C.z)-C.l/2,0);h=lerp(h,ALT.r.elev+4,1-smooth(clamp(t/600,0,1)))}}
+ // el barranco: del lado del mar del umbral la tierra cae de golpe
+ {const dx=x-ALT.tx,dz=z-ALT.tz,d=-(dx*ALT.ax+dz*ALT.az),lat=Math.abs(dx*-ALT.az+dz*ALT.ax);if(lat<7500&&d>25){const f=smooth(clamp((d-25)/70,0,1))*(1-smooth(clamp((lat-6000)/1500,0,1)));h=lerp(h,-48+(fbm(x/300,z/300,2)-.5)*20,f)}}
  return h}
-const WS=210000,GN=window.MOBILE?560:760,CELL=WS/GN,HG=new Float32Array((GN+1)*(GN+1));
-function buildHeights(){for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++)HG[j*(GN+1)+i]=rawH(-WS/2+i*CELL,-WS/2+j*CELL)}
-function hAt(x,z){const fx=(x+WS/2)/CELL,fz=(z+WS/2)/CELL;if(fx<0||fz<0||fx>=GN||fz>=GN)return-200;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*(GN+1)+i,a=HG[k],b=HG[k+1],c=HG[k+GN+1],d=HG[k+GN+2];return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const WS=680000,GN=2470,CELL=WS/GN,HG=new Float32Array((GN+1)*(GN+1));
+// zonas donde puede haber tierra: fuera de ellas es mar abierto (así el mapa grande carga rápido)
+let LANDB=null;
+function landNear(x,z){if(!LANDB){LANDB=[];for(const[ix,iz,r,bf]of ISL)LANDB.push([ix,iz,r*(bf?1.25:1.45)+3000]);LANDB.push([NEV.cx,NEV.cz,NEV.R*1.5+3000]);LANDB.push([SUN.cx,SUN.cz,26000]);LANDB.push([ALT.cx,ALT.cz,ALT.R*1.6+3000]);
+  for(const r of RWY)LANDB.push([r.cx,r.cz,r.len/2+(r.kind&&r.kind.startsWith('mega')?6500:3500)])}
+ for(const b of LANDB){const dx=x-b[0],dz=z-b[1];if(dx*dx+dz*dz<b[2]*b[2])return true}return false}
+function buildHeights(){for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){const x=-WS/2+i*CELL,z=-WS/2+j*CELL;HG[j*(GN+1)+i]=landNear(x,z)?rawH(x,z):-70}buildCliffHR()}
+// terreno fino (cada 30 m) en el barranco de Los Altos: la grilla común (275 m) no puede hacer una pared vertical
+const HR={c:30,x0:0,z0:0,nx:0,nz:0,h:null};
+function buildCliffHR(){const pts=[];for(const d of[-3200,2600])for(const l of[-8200,8200])pts.push([ALT.tx-ALT.ax*d+(-ALT.az)*l,ALT.tz-ALT.az*d+ALT.ax*l]);
+ HR.x0=Math.min(...pts.map(p=>p[0]));HR.z0=Math.min(...pts.map(p=>p[1]));HR.nx=Math.ceil((Math.max(...pts.map(p=>p[0]))-HR.x0)/HR.c);HR.nz=Math.ceil((Math.max(...pts.map(p=>p[1]))-HR.z0)/HR.c);
+ HR.h=new Float32Array((HR.nx+1)*(HR.nz+1));for(let j=0;j<=HR.nz;j++)for(let i=0;i<=HR.nx;i++)HR.h[j*(HR.nx+1)+i]=rawH(HR.x0+i*HR.c,HR.z0+j*HR.c);
+ // la grilla común queda escondida por debajo de la fina
+ const m=Math.ceil(CELL/HR.c);for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){const x=-WS/2+i*CELL,z=-WS/2+j*CELL,fi=(x-HR.x0)/HR.c,fj=(z-HR.z0)/HR.c;if(fi<1||fj<1||fi>HR.nx-1||fj>HR.nz-1)continue;
+  let mn=1e9;for(let b=Math.max(0,(fj|0)-m);b<=Math.min(HR.nz,(fj|0)+m+1);b++)for(let a=Math.max(0,(fi|0)-m);a<=Math.min(HR.nx,(fi|0)+m+1);a++)mn=Math.min(mn,HR.h[b*(HR.nx+1)+a]);HG[j*(GN+1)+i]=mn-6}}
+function hAt(x,z){if(HR.h){const fi=(x-HR.x0)/HR.c,fj=(z-HR.z0)/HR.c;if(fi>=1&&fj>=1&&fi<HR.nx-1&&fj<HR.nz-1){const i=fi|0,j=fj|0,u=fi-i,v=fj-j,n=HR.nx+1,k=j*n+i,a=HR.h[k],b=HR.h[k+1],c=HR.h[k+n],d=HR.h[k+n+1];return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}}
+ const fx=(x+WS/2)/CELL,fz=(z+WS/2)/CELL;if(fx<0||fz<0||fx>=GN||fz>=GN)return-200;const i=fx|0,j=fz|0,u=fx-i,v=fz-j,k=j*(GN+1)+i,a=HG[k],b=HG[k+1],c=HG[k+GN+1],d=HG[k+GN+2];return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
 const gAt=(x,z)=>Math.max(0,hAt(x,z));
 function onRwy(x,z,m=0){for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz;if(Math.abs(la)<r.len/2+m&&Math.abs(lc)<r.wid/2+m)return r}return null}
 const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const C_SAND=[.82,.76,.56],C_GR=[.37,.53,.25],C_FO=[.17,.32,.15],C_RK=[.46,.43,.39],C_SN=[.95,.96,.98],C_DEEP=[.1,.28,.33];
 const C_SN2=[.86,.89,.94],C_RK2=[.33,.32,.33];
 function tcol(h,sl,x,z){const n=fbm(x/900,z/900,3);
+ if(h>-2&&altZone(x,z)){// estepa: pasto seco, tierra ocre y barrancos rojizos
+  let c=mix3([.58,.5,.33],[.5,.48,.3],smooth(clamp((n-.42)*4,0,1)));c=mix3(c,[.4,.43,.26],smooth(clamp((fbm(x/260,z/260,2)-.62)*5,0,1))*.6);
+  if(sl>.35)c=mix3(c,[.56,.38,.26],clamp((sl-.35)*1.6,0,.95));if(sl>.9)c=mix3(c,[.44,.31,.23],clamp((sl-.9),0,.6));if(h<5)c=mix3(c,C_SAND,clamp((5-h)/4,0,1));return c}
  if(Math.abs(x-NEV.cx)<NEV.R&&Math.abs(z-NEV.cz)<NEV.R&&h>-2&&nevM(x,z)>.02){// Isla Nevada: todo blanco, roca en las paredes empinadas
   let c=mix3([.8,.83,.88],[.7,.74,.81],smooth(clamp((n-.4)*3,0,1)));if(sl>.22)c=mix3(c,C_RK2,clamp((sl-.22)*2.2,0,.88));if(h>1300)c=mix3(c,[.9,.92,.95],clamp((h-1300)/300,0,.7));if(h<3)c=mix3(c,[.55,.55,.52],clamp((3-h)/3,0,1));return c}
  let c=mix3(C_GR,C_FO,smooth(clamp((n-.45)*5,0,1)));
@@ -311,6 +342,9 @@ function buildNavDB(){
  // puntos en la zona nueva del mapa (para llegar a la Isla Soleada)
  for(let gx=-96000;gx<=96000;gx+=12000)for(let gz=-96000;gz<=96000;gz+=12000){if(Math.abs(gx)<=66000&&Math.abs(gz)<=66000)continue;const x=gx+(rnd()-.5)*6000,z=gz+(rnd()-.5)*6000;
   if(RWY.some(r=>Math.hypot(x-r.cx,z-r.cz)<9000))continue;NAVDB.push({id:name(),x,z,type:'wpt'})}
+ // puntos para las rutas largas del mapa grande (norte y sur)
+ for(let gx=-120000;gx<=240000;gx+=24000)for(let gz=-360000;gz<=300000;gz+=24000){if(Math.abs(gx)<=96000&&Math.abs(gz)<=96000)continue;const x=gx+(rnd()-.5)*9000,z=gz+(rnd()-.5)*9000;
+  if(RWY.some(r=>Math.hypot(x-r.cx,z-r.cz)<10000))continue;NAVDB.push({id:name(),x,z,type:'wpt'})}
  // aproximación visual a la pista 27 de Bahía Soleada: entra a la bahía por el sur y gira tarde a final (la colina del este tapa la recta)
  const C=SUN;for(const e of ENDS){if(!e.r.visual||e.e!==0)continue;
   e.vis=[['SOL1',C.cx+16000,C.cz+17000,3500,'210'],['SOL2',C.cx+10000,C.cz+11200,2800,'190'],['SOL3',C.cx+8800,C.cz+5600,2000,'170'],['SOL4',C.cx+6000,C.cz+2400,1300,'150'],['SOL5',C.cx+3700,C.cz-2200,550,'140']]
@@ -1041,22 +1075,25 @@ function initWorld(){
  camera=new THREE.PerspectiveCamera(60,1,.05,150000);
  hemi=new THREE.HemisphereLight(0xd6eaff,0x5a6a4a,.75);scene.add(hemi);sun=new THREE.DirectionalLight(0xfff2dc,.85);scene.add(sun);
  // terreno
- const N=GN,V=(N+1)*(N+1),pos=new Float32Array(V*3),col=new Float32Array(V*3),idx=new Uint32Array(N*N*6);
- for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const k=j*(N+1)+i,x=-WS/2+i*CELL,z=-WS/2+j*CELL,h=HG[k];pos[k*3]=x;pos[k*3+1]=h;pos[k*3+2]=z;
-  const sl=(Math.abs(HG[k+(i<N?1:0)]-HG[k-(i>0?1:0)])+Math.abs(HG[k+(j<N?N+1:0)]-HG[k-(j>0?N+1:0)]))/(2*CELL),c=tcol(h,sl,x,z);col[k*3]=c[0];col[k*3+1]=c[1];col[k*3+2]=c[2]}
- let q=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d}
- const uvs=new Float32Array(V*2);for(let k=0;k<V;k++){uvs[k*2]=pos[k*3]/22;uvs[k*2+1]=pos[k*3+2]/22}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('uv',new THREE.BufferAttribute(uvs,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
+ // terreno en cuadrados: sólo se arman los que tienen tierra (el mapa grande es casi todo mar)
+ const N=GN,H=(i,j)=>HG[clamp(j,0,N)*(N+1)+clamp(i,0,N)];
  const tmat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:0,specular:0,map:detailTex()});
- if(!window.MOBILE)scene.add(new THREE.Mesh(g,tmat));
- else{// Android: el terreno en cuadrados (8×8) para dibujar sólo los que están cerca
-  const T=8,S=Math.ceil(N/T);g.computeVertexNormals();const nor=g.attributes.normal.array;
-  for(let tj=0;tj<T;tj++)for(let ti=0;ti<T;ti++){const i0=ti*S,j0=tj*S,i1=Math.min(N,i0+S),j1=Math.min(N,j0+S),w=i1-i0+1,h=j1-j0+1,P=new Float32Array(w*h*3),C=new Float32Array(w*h*3),U=new Float32Array(w*h*2),Nn=new Float32Array(w*h*3),I=[];
-   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*(N+1)+(i0+i),o=j*w+i;for(let c=0;c<3;c++){P[o*3+c]=pos[k*3+c];C[o*3+c]=col[k*3+c];Nn[o*3+c]=nor[k*3+c]}U[o*2]=uvs[k*2];U[o*2+1]=uvs[k*2+1]}
-   for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;I.push(a,c,b,b,c,d)}
-   const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(P,3));tg.setAttribute('color',new THREE.BufferAttribute(C,3));tg.setAttribute('normal',new THREE.BufferAttribute(Nn,3));tg.setAttribute('uv',new THREE.BufferAttribute(U,2));tg.setIndex(I);tg.computeBoundingSphere();
-   const m=new THREE.Mesh(tg,tmat);scene.add(m);MCULL.tiles.push({m,x0:-WS/2+i0*CELL,x1:-WS/2+i1*CELL,z0:-WS/2+j0*CELL,z1:-WS/2+j1*CELL})}}
- const wg=new THREE.PlaneGeometry(400000,400000);wg.rotateX(-Math.PI/2);
+ const S=48;for(let j0=0;j0<N;j0+=S)for(let i0=0;i0<N;i0+=S){const i1=Math.min(N,i0+S),j1=Math.min(N,j0+S),w=i1-i0+1,h=j1-j0+1;let land=false;
+  for(let j=j0;j<=j1&&!land;j++)for(let i=i0;i<=i1;i++)if(HG[j*(N+1)+i]>-20){land=true;break}if(!land)continue;
+  const Pp=new Float32Array(w*h*3),C=new Float32Array(w*h*3),U=new Float32Array(w*h*2),Nn=new Float32Array(w*h*3),I=new Uint32Array((w-1)*(h-1)*6);let q=0;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const gi=i0+i,gj=j0+j,o=j*w+i,x=-WS/2+gi*CELL,z=-WS/2+gj*CELL,hh=H(gi,gj),hx=H(gi+1,gj)-H(gi-1,gj),hz=H(gi,gj+1)-H(gi,gj-1);
+   Pp[o*3]=x;Pp[o*3+1]=hh;Pp[o*3+2]=z;const nl=Math.hypot(hx,2*CELL,hz);Nn[o*3]=-hx/nl;Nn[o*3+1]=2*CELL/nl;Nn[o*3+2]=-hz/nl;
+   const c=tcol(hh,(Math.abs(hx)+Math.abs(hz))/(2*CELL),x,z);C[o*3]=c[0];C[o*3+1]=c[1];C[o*3+2]=c[2];U[o*2]=x/22;U[o*2+1]=z/22}
+  for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;I[q++]=a;I[q++]=c;I[q++]=b;I[q++]=b;I[q++]=c;I[q++]=d}
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(Pp,3));tg.setAttribute('color',new THREE.BufferAttribute(C,3));tg.setAttribute('normal',new THREE.BufferAttribute(Nn,3));tg.setAttribute('uv',new THREE.BufferAttribute(U,2));tg.setIndex(new THREE.BufferAttribute(I,1));tg.computeBoundingSphere();
+  const m=new THREE.Mesh(tg,tmat);scene.add(m);MCULL.tiles.push({m,x0:-WS/2+i0*CELL,x1:-WS/2+i1*CELL,z0:-WS/2+j0*CELL,z1:-WS/2+j1*CELL})}
+ {// malla fina del barranco de Los Altos
+  const n=HR.nx+1,V=n*(HR.nz+1),Pp=new Float32Array(V*3),C=new Float32Array(V*3),Nn=new Float32Array(V*3),U=new Float32Array(V*2),I=new Uint32Array(HR.nx*HR.nz*6),H=(i,j)=>HR.h[clamp(j,0,HR.nz)*n+clamp(i,0,HR.nx)];let q=0;
+  for(let j=0;j<=HR.nz;j++)for(let i=0;i<=HR.nx;i++){const o=j*n+i,x=HR.x0+i*HR.c,z=HR.z0+j*HR.c,hh=H(i,j),hx=H(i+1,j)-H(i-1,j),hz=H(i,j+1)-H(i,j-1),nl=Math.hypot(hx,2*HR.c,hz);Pp[o*3]=x;Pp[o*3+1]=hh;Pp[o*3+2]=z;Nn[o*3]=-hx/nl;Nn[o*3+1]=2*HR.c/nl;Nn[o*3+2]=-hz/nl;const c=tcol(hh,(Math.abs(hx)+Math.abs(hz))/(2*HR.c)*.45,x,z);C[o*3]=c[0];C[o*3+1]=c[1];C[o*3+2]=c[2];U[o*2]=x/22;U[o*2+1]=z/22}
+  for(let j=0;j<HR.nz;j++)for(let i=0;i<HR.nx;i++){const a=j*n+i,b=a+1,c=a+n,d=c+1;I[q++]=a;I[q++]=c;I[q++]=b;I[q++]=b;I[q++]=c;I[q++]=d}
+  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(Pp,3));tg.setAttribute('color',new THREE.BufferAttribute(C,3));tg.setAttribute('normal',new THREE.BufferAttribute(Nn,3));tg.setAttribute('uv',new THREE.BufferAttribute(U,2));tg.setIndex(new THREE.BufferAttribute(I,1));tg.computeBoundingSphere();scene.add(new THREE.Mesh(tg,tmat))}
+ {const fg=new THREE.PlaneGeometry(WS*1.4,WS*1.4);fg.rotateX(-Math.PI/2);const fl=new THREE.Mesh(fg,new THREE.MeshBasicMaterial({color:0x10304a}));fl.position.y=-72;scene.add(fl)}// fondo del mar donde no hay islas
+ const wg=new THREE.PlaneGeometry(WS*1.4,WS*1.4);wg.rotateX(-Math.PI/2);
  water=new THREE.Mesh(wg,new THREE.MeshPhongMaterial({color:0x1b5c88,shininess:70,specular:0x7799bb,transparent:true,opacity:.85}));scene.add(water);
  // cielo y estrellas
  const sg=new THREE.SphereGeometry(140000,32,16);sg.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(sg.attributes.position.count*3),3));
@@ -1067,7 +1104,7 @@ function initWorld(){
  // nubes
  const cg=new THREE.IcosahedronGeometry(1,1);cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x6f7f90,flatShading:true});SEED=7;
  const ctex=cloudTex();CLOUDSPR=[new THREE.SpriteMaterial({map:ctex,color:0xffffff,transparent:true,opacity:.92,depthWrite:false}),new THREE.SpriteMaterial({map:ctex,color:0xdfe5ec,transparent:true,opacity:.85,depthWrite:false})];
- for(let k=0;k<150;k++){const cx=(rnd()-.5)*200000,cz=(rnd()-.5)*200000,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8,cgp=window.MOBILE?new THREE.Group():scene;if(window.MOBILE){scene.add(cgp);MCULL.clouds.push({g:cgp,x:cx,z:cz})}
+ for(let k=0;k<420;k++){const cx=(rnd()-.5)*WS*.85,cz=(rnd()-.5)*WS*.85,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8,cgp=window.MOBILE?new THREE.Group():scene;if(window.MOBILE){scene.add(cgp);MCULL.clouds.push({g:cgp,x:cx,z:cz})}
   for(let p=0;p<n;p++){const top=p<n*.6,m=new THREE.Sprite(CLOUDSPR[top?0:1]),s=(420+rnd()*620)*big;m.scale.set(s*1.5,s*.9,1);m.position.set(cx+(rnd()-.5)*1500*big,cy+(top?rnd()*260:-rnd()*60),cz+(rnd()-.5)*1000*big);cgp.add(m)}}
  // sol con halo
  SUNS=[new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xfff6d8,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true})),new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd9a0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true,opacity:.45}))];
@@ -1082,7 +1119,7 @@ function initWorld(){
  const cp=[],cc=[];SEED=31;for(let i=0;i<40000&&cp.length<6000*3;i++){const x=(rnd()-.5)*140000,z=(rnd()-.5)*140000,h=hAt(x,z);if(h<4||h>260)continue;if(fbm(x/2500,z/2500,3)<.55)continue;cp.push(x,h+3,z);const w=rnd();cc.push(1,.75+w*.2,.45+w*.3)}
  const cpg=new THREE.BufferGeometry();cpg.setAttribute('position',new THREE.Float32BufferAttribute(cp,3));cpg.setAttribute('color',new THREE.Float32BufferAttribute(cc,3));
  cityPts=new THREE.Points(cpg,new THREE.PointsMaterial({size:2.2,sizeAttenuation:false,vertexColors:true,transparent:true}));scene.add(cityPts);
- buildCity();minimap=renderMap(640);bigmap=renderMap(900);
+ buildCity();buildCity(ALT.city,.55,4242);minimap=renderMap(640);bigmap=renderMap(900);
  setTOD('day')}
 function renderMap(n){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),im=g.createImageData(n,n);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const wx=-WS/2+(x+.5)*WS/n,wz=-WS/2+(y+.5)*WS/n,h=hAt(wx,wz),cl=h<0?[.08,.2,.33]:tcol(h,0,wx,wz),o=(y*n+x)*4;im.data[o]=cl[0]*205;im.data[o+1]=cl[1]*205;im.data[o+2]=cl[2]*205;im.data[o+3]=255}
@@ -1103,7 +1140,7 @@ function buildTrees(){SEED=4242;const con=mergeGeos([tC(.0,2.6,7,0,5,0,7),tC(.35
  const mk=(geo,n)=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({color:0xffffff}),n);m.count=0;scene.add(m);return m},A=mk(con,TREES_N),B=mk(leaf,TREES_N),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new V3(),p=new V3(),col=new THREE.Color();
  const ok=(x,z)=>{for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz;if(Math.abs(la)<r.len/2+900&&lc>(r.kind==='hub'?-1300:-700)&&lc<(r.kind==='intl'?1300:r.kind==='hub'?2000:950))return false}
   if(Math.abs(x-CITY.x)<CITY.w/2+300&&Math.abs(z-CITY.z)<CITY.l/2+300)return false;return true};
- for(let t=0;t<200000&&(A.count<TREES_N||B.count<TREES_N);t++){const x=(rnd()-.5)*WS*.96,z=(rnd()-.5)*WS*.96,h=hAt(x,z);if(h<12||h>900)continue;const f=fbm(x/2600,z/2600,3);if(f<.5&&rnd()>.06)continue;
+ for(let t=0;t<1500000&&(A.count<TREES_N||B.count<TREES_N);t++){const x=(rnd()-.5)*WS*.96,z=(rnd()-.5)*WS*.96;if(!landNear(x,z))continue;const h=hAt(x,z);if(h<12||h>900||altZone(x,z)&&rnd()>.06)continue;const f=fbm(x/2600,z/2600,3);if(f<.5&&rnd()>.06)continue;
   if(Math.abs(hAt(x+40,z)-h)+Math.abs(hAt(x,z+40)-h)>40||!ok(x,z))continue;const snw=Math.abs(x-NEV.cx)<NEV.R&&Math.abs(z-NEV.cz)<NEV.R&&nevM(x,z)>.02;if(snw&&h>650)continue;const pine=snw||(h>260?rnd()<.8:rnd()<.35),m=pine?A:B;if(m.count>=TREES_N)continue;
   const s=.8+rnd()*.9;p.set(x,h-.3,z);q.setFromAxisAngle(up.set(0,1,0),rnd()*6.28);sc.set(s,s*(.85+rnd()*.4),s);M4.compose(p,q,sc);m.setMatrixAt(m.count,M4);
   if(snw)col.setHSL(.4,.12+rnd()*.1,.45+rnd()*.25);else col.setHSL(pine?.33+rnd()*.05:.24+rnd()*.08,.45+rnd()*.2,pine?.17+rnd()*.07:.22+rnd()*.1);m.setColorAt(m.count,col);m.count++}
@@ -1183,11 +1220,11 @@ function timeTick(dt){if(TIME.rate>0)TIME.h=(TIME.h+dt*TIME.rate/3600)%24;const 
 const hhmm=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');
 /* --- ciudad con edificios --- */
 let CITYM=null,CITYL=null;
-function buildCity(){
+function buildCity(CI=CITY,sk=1,seed=777){
  const mkTex=(cols,rows,lit)=>{const c=document.createElement('canvas');c.width=128;c.height=256;const g=c.getContext('2d');g.fillStyle=lit?'#000':'#9aa3ad';g.fillRect(0,0,128,256);
   const cw=128/cols,rh=256/rows;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){if(lit){if(Math.random()<.45){g.fillStyle=Math.random()<.7?'#ffd99a':'#cfe6ff';g.fillRect(i*cw+cw*.2,j*rh+rh*.25,cw*.6,rh*.5)}}else{g.fillStyle='#2c3e52';g.fillRect(i*cw+cw*.2,j*rh+rh*.25,cw*.6,rh*.5)}}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
- const classes=[{h:[10,28],rep:[2,3],n:420},{h:[30,75],rep:[3,8],n:160},{h:[85,190],rep:[4,22],n:46}];SEED=777;CITYM=[];
+ const classes=[{h:[10,28],rep:[2,3],n:Math.round(420*sk)},{h:[30,75],rep:[3,8],n:Math.round(160*sk)},{h:[85,190],rep:[4,22],n:Math.round(46*sk)}];SEED=seed;const first=!CITYM;if(first)CITYM=[];const CITY=CI;
  const lp=[];
  for(const cl of classes){const geo=new THREE.BoxGeometry(1,1,1);geo.translate(0,.5,0);const map=mkTex(4,4,false),emi=mkTex(4,4,true);map.repeat.set(...cl.rep);emi.repeat.set(...cl.rep);
   const mat=new THREE.MeshPhongMaterial({map,emissiveMap:emi,emissive:0xffffff,emissiveIntensity:0,shininess:30});const im=new THREE.InstancedMesh(geo,mat,cl.n);const M=new THREE.Matrix4(),col=new THREE.Color();let k=0,tries=0;
@@ -1197,7 +1234,7 @@ function buildCity(){
   im.count=k;scene.add(im);CITYM.push(im)}
  for(let x=-CITY.w/2;x<=CITY.w/2;x+=65)for(let z=-CITY.l/2;z<=CITY.l/2;z+=130){const wx=CITY.x+x,wz=CITY.z+z;lp.push(wx,hAt(wx,wz)+6,wz)}
  for(let z=-CITY.l/2;z<=CITY.l/2;z+=65)for(let x=-CITY.w/2;x<=CITY.w/2;x+=130){const wx=CITY.x+x,wz=CITY.z+z;lp.push(wx,hAt(wx,wz)+6,wz)}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));CITYL=new THREE.Points(g,new THREE.PointsMaterial({color:0xffc36a,size:7,sizeAttenuation:true,transparent:true}));scene.add(CITYL)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0xffc36a,size:7,sizeAttenuation:true,transparent:true}));scene.add(pts);if(first)CITYL=pts;else GLOWM.push({pts})}
 
 /* --- texturas de pista, rodaje y plataforma --- */
 function rwyTex(a,b){const c=document.createElement('canvas');c.width=128;c.height=4096;const g=c.getContext('2d');
@@ -1264,7 +1301,8 @@ function buildAirport(r){r.grpRef=null;
  const pts=[],cols=[],add=(x,y,z,c)=>{pts.push(x,y,z);cols.push(...c)},W=[1,.95,.8],GR=[.2,1,.4],BL=[.2,.4,1],RD=[1,.15,.1];
  for(let z=-r.len/2;z<=r.len/2;z+=60){add(-r.wid/2-1.5,.6,z,W);add(r.wid/2+1.5,.6,z,W)}
  if(!AD)for(let z=-r.len/2+30;z<=r.len/2-30;z+=30)add(0,.3,z,z>r.len/2-900||z<-r.len/2+900?RD:W);
- for(const s of[1,-1]){for(let x=-r.wid/2;x<=r.wid/2;x+=4)add(x,.6,s*r.len/2,GR);if(!AD)for(let d=30;d<=900;d+=30){add(0,.8,s*(r.len/2+d),W);if(d===300)for(let x=-15;x<=15;x+=3)add(x,.8,s*(r.len/2+d),W)}}
+ for(const s of[1,-1]){for(let x=-r.wid/2;x<=r.wid/2;x+=4)add(x,.6,s*r.len/2,GR);if(!AD)for(let d=30;d<=900;d+=30){const zz=s*(r.len/2+d),[wx,wz]=aptW(r,0,zz),gh=hAt(wx,wz);if(gh<r.elev-12)break;// no luces en el aire (barranco o mar)
+  const y=Math.max(.8,gh-r.elev+.8);add(0,y,zz,W);if(d===300)for(let x=-15;x<=15;x+=3)add(x,y,zz,W)}}
  if(!AD&&r.kind!=='hubx'&&r.kind!=='megax')for(let z=-r.len/2+60;z<=r.len/2-60;z+=50){add(137,.5,z,BL);add(163,.5,z,BL)}
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));lg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
  const lp=new THREE.Points(lg,new THREE.PointsMaterial({size:3,sizeAttenuation:false,vertexColors:true}));grp.add(lp);aptPts.push(lp);
@@ -3204,7 +3242,7 @@ function drawOverhead(g){
    txt(g,'OFF',cx-26,cy-22,'#ddd',8);txt(g,'NAV',cx+14,cy-30,'#ddd',8);txt(g,c.lab,cx,cy+34,'#eef1f4',10,'center',true);const i=+c.id[2]-1;if(pw&&P.ir[i]===1&&blink)txt(g,'ALIGN',cx,cy+50,'#ffffff',9,'center',true);if(pw&&P.ir[i]===0)txt(g,'OFF',cx,cy+50,'#ffffff',9,'center',true)}
   else{txt(g,c.lab,c.x+35,c.y+8,'#eef1f4',10,'center',true);c.opts.forEach((o,i)=>txt(g,o,c.x+46,c.y+24+i*15,'#d4d9de',9,'left'));const p=c.pos();g.fillStyle='#111';g.fillRect(c.x+24,c.y+18,4,c.opts.length*15-4);g.fillStyle='#e9ebee';g.fillRect(c.x+18,c.y+16+p*15,16,11)}
   if(H&&blink){g.strokeStyle='#3fd8ff';g.lineWidth=5;g.strokeRect(c.x-6,c.y-6,c.w+12,c.h+12+(c.kind==='pb'?14:0))}}}
-function overheadClick(x,y){for(const c of OVH){if(x>=c.x-4&&x<=c.x+c.w+4&&y>=c.y-4&&y<=c.y+c.h+16){if(c.click){c.click();SND.click();OVH_DIRTY=true;MCDU.dirty=true;return true}}}return false}
+function overheadClick(x,y){for(const c of OVH){if(x>=c.x-4&&x<=c.x+c.w+4&&y>=c.y-4&&y<=c.y+c.h+16){if(c.click){if(typeof ONL!=='undefined'&&ONL.slave){onlCmd({ov:[x,y]});SND.click();return true}c.click();SND.click();OVH_DIRTY=true;MCDU.dirty=true;return true}}}return false}
 
 /* --- pedestal: modo de arranque y masters --- */
 function engModeToggle(){if(!P.cold){P.engMode=P.engMode==='IGN'?'NORM':'IGN'}else P.engMode=P.engMode==='IGN'?'NORM':'IGN';toast('ENG MODE '+(P.engMode==='IGN'?'IGN / START':'NORM'),1300);SND.click()}
@@ -3685,7 +3723,7 @@ function gfxBuildHouses(){const grp=new THREE.Group();scene.add(grp);SEED=9090;c
  const okAt=(x,z)=>{const h=hAt(x,z);if(h<6||h>160)return false;if(Math.abs(hAt(x+30,z)-h)+Math.abs(hAt(x,z+30)-h)>9)return false;
   for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz;if(Math.abs(la)<r.len/2+1300&&lc>-700&&lc<1500)return false}
   if(Math.abs(x-CITY.x)<CITY.w/2+300&&Math.abs(z-CITY.z)<CITY.l/2+300)return false;const C=SUN.city;if(Math.abs(x-C.x)<C.w/2+200&&Math.abs(z-C.z)<C.l/2+200)return false;return true};
- let tries=0,villages=0;while(villages<95&&tries<20000){tries++;const x=(rnd()-.5)*WS*.9,z=(rnd()-.5)*WS*.9;if(!okAt(x,z))continue;villages++;
+ let tries=0,villages=0;while(villages<95&&tries<120000){tries++;const x=(rnd()-.5)*WS*.9,z=(rnd()-.5)*WS*.9;if(!landNear(x,z)||!okAt(x,z))continue;villages++;
   const ang=rnd()*Math.PI,len=250+rnd()*650,dx=Math.cos(ang),dz=Math.sin(ang),pts=[];
   for(let s=-len/2;s<=len/2;s+=25){const px=x+dx*s+Math.sin(s/90)*12*-dz,pz=z+dz*s+Math.sin(s/90)*12*dx;if(!okAt(px,pz))break;pts.push([px,pz])}
   if(pts.length<4)continue;roads.push(pts);
@@ -3705,7 +3743,7 @@ function gfxBuildHouses(){const grp=new THREE.Group();scene.add(grp);SEED=9090;c
  const lpts=new THREE.Points(lg,new THREE.PointsMaterial({color:0xffd9a0,size:2,sizeAttenuation:false}));grp.add(lpts);grp.userData.lights=lpts;GX.houses=grp}
 
 /* --- piedras en las montañas altas --- */
-function gfxBuildRocks(){SEED=5150;const R=[];let t=0;while(R.length<3200&&t<200000){t++;const x=(rnd()-.5)*WS*.96,z=(rnd()-.5)*WS*.96,h=hAt(x,z);if(h<420)continue;
+function gfxBuildRocks(){SEED=5150;const R=[];let t=0;while(R.length<3200&&t<1200000){t++;const x=(rnd()-.5)*WS*.96,z=(rnd()-.5)*WS*.96;if(!landNear(x,z))continue;const h=hAt(x,z);if(h<420)continue;
   const sl=Math.abs(hAt(x+25,z)-h)+Math.abs(hAt(x,z+25)-h);if(sl<6&&rnd()<.7)continue;R.push([x,gAt(x,z),z,2+rnd()*(h>700?11:7),rnd()*6,rnd()])}
  const geo=new THREE.DodecahedronGeometry(1,0),m=new THREE.MeshLambertMaterial({color:0xffffff}),im=new THREE.InstancedMesh(geo,m,R.length),mt=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),sc=new V3(),p=new V3(),c=new THREE.Color();
  R.forEach((r,i)=>{q.setFromEuler(e.set(r[5]*3,r[4],r[5]*2));mt.compose(p.set(r[0],r[1]+r[3]*.25,r[2]),q,sc.set(r[3]*(1+r[5]*.6),r[3]*(.55+r[5]*.3),r[3]));im.setMatrixAt(i,mt);const v=.42+r[5]*.2;im.setColorAt(i,c.setRGB(v,v*.98,v*.95))});
@@ -4705,9 +4743,17 @@ function onlHost(){if(!ONL.on){toast('Conectate al modo Online para buscar copil
  toast('Tu vuelo está en el lobby: esperando copiloto',3500);onlHud2()}
 function onlUnhost(){if(!ONL.host)return;const R=ONL.db.ref('flights/'+ONL.fid);['cop','pf','inp','cmd'].forEach(k=>R.child(k).off());R.remove();ONL.host=false;ONL.fid=null;ONL.copName='';ONL.pf=null;onlHud2()}
 function onlApply(c){if(!c)return;if(c.k){if(!ONL_LOCAL.has(c.k))onKey({code:c.k,key:c.key||'',shiftKey:false,ctrlKey:false,preventDefault(){}})}
- else if(c.a){cockpitAct(c.a)}else if(c.g){const b=document.querySelector('#panel [data-g="'+c.g+'"]');if(b)b.click()}else if(c.atc){atcRequest(c.atc)}else if(c.cc){ccCmd(c.cc)}
+ else if(c.a){cockpitAct(c.a)}else if(c.g){const b=document.querySelector('#panel [data-g="'+c.g+'"]');if(b)b.click()}else if(c.atc){atcRequest(c.atc)}else if(c.ov){overheadClick(c.ov[0],c.ov[1])}else if(c.cc){ccCmd(c.cc)}
  if(c.n)atcLog('Copiloto',c.n,'#ffcf5a')}
-function onlHostTick(dt){if(!ONL.host)return;const R=ONL.db.ref('flights/'+ONL.fid);ONL.stT-=dt;if(ONL.stT>0||!ONL.copName)return;ONL.stT=.12;
+// todos los sistemas del avión (baterías, pantallas, autotest, IRS, bombas, APU, carteles…): cada medio segundo
+const ONL_SKIP=new Set(['pos','vel','q','va','gate','push','mats','fwd','up','right','w','acc','trail']);
+function onlSysDump(){const o={};for(const k in P){if(ONL_SKIP.has(k))continue;const v=P[k],t=typeof v;
+  if(t==='number'){if(isFinite(v))o[k]=+v.toFixed(4)}else if(t==='boolean'||t==='string')o[k]=v;
+  else if(Array.isArray(v)){if(v.length<40&&v.every(x=>typeof x==='number'||typeof x==='boolean'))o[k]=v.map(x=>typeof x==='number'?(isFinite(x)?+x.toFixed(4):0):x)}
+  else if(v&&t==='object'&&v.constructor===Object){const e=Object.entries(v);if(e.length<30&&e.every(([,x])=>typeof x==='number'||typeof x==='boolean'))o[k]=Object.fromEntries(e.map(([q,x])=>[q,typeof x==='number'?(isFinite(x)?+x.toFixed(4):0):x]))}}
+ return o}
+function onlHostTick(dt){if(!ONL.host)return;const R=ONL.db.ref('flights/'+ONL.fid);if(!ONL.copName)return;ONL.sysT=(ONL.sysT||0)-dt;if(ONL.sysT<=0){ONL.sysT=.5;R.child('sys').set({p:onlSysDump(),L:Object.assign({},LIGHTS),t:Date.now()})}
+ ONL.stT-=dt;if(ONL.stT>0)return;ONL.stT=.12;
  const L=LIGHTS,r=v=>+(+v).toFixed(4);
  R.child('st').set({x:r(P.pos.x),y:r(P.pos.y),z:r(P.pos.z),qx:r(P.q.x),qy:r(P.q.y),qz:r(P.q.z),qw:r(P.q.w),vx:r(P.vel.x),vy:r(P.vel.y),vz:r(P.vel.z),
   flap:r(P.flap),flapT:P.flapT,gear:r(P.gear),gearT:P.gearT,spoil:r(P.spoil),thr:r(P.thr),eng:P.eng.map(r),n1e:P.n1e.map(r),pbrk:!!P.pbrk,brake:!!P.brake,gnd:!!P.onGround,fuel:Math.round(P.fuel),
@@ -4729,9 +4775,11 @@ async function onlJoin(fid){const R=ONL.db.ref('flights/'+fid),s=await R.once('v
  CREW.mode='off';start(0);P.gate=null;camMode=1;Object.assign(look,CK_VIEWS[0]);CK_EYE.x=Math.abs(CK_EYE.x);
  R.child('st').on('value',x=>{const v=x.val();if(v){ONL.stBuf.push(Object.assign(v,{lt:performance.now()}));if(ONL.stBuf.length>6)ONL.stBuf.shift()}});
  R.child('pf').on('value',x=>{ONL.pf=x.val();onlHud2();toast(ONL.pf===ONL.uid?'✈ Tenés los mandos (W/S/A/D, Shift/Ctrl, joystick)':'El capitán tiene los mandos',2500)});
+ R.child('sys').on('value',x=>{const v=x.val();if(!v||!v.p)return;const keepThr=ONL.pf===ONL.uid;for(const k in v.p){if(keepThr&&(k==='thr'||k==='brake'))continue;const cur=P[k];P[k]=Array.isArray(cur)||cur&&typeof cur==='object'?JSON.parse(JSON.stringify(v.p[k])):v.p[k]}
+  Object.assign(LIGHTS,v.L||{});if(typeof OVH_DIRTY!=='undefined')OVH_DIRTY=true;MCDU.dirty=true});
  R.child('log').limitToLast(1).on('child_added',x=>{const m=x.val();if(m&&m.t>Date.now()-15000){atcLog(m.who,m.text,m.col);if(m.sp)sayES(m.sp)}});
  toast('👨‍✈️ Sos el copiloto de '+f.host+'. Radio, luces, tren, flaps y sistemas son tuyos. "Tomar mandos" para volar.',6000);onlHud2()}
-function onlLeaveSlave(silent,noMenu){if(!ONL.slave)return;const R=ONL.db.ref('flights/'+ONL.fid);['st','pf','log'].forEach(k=>R.child(k).off());if(!silent){R.child('cop').remove();R.child('pf').remove()}
+function onlLeaveSlave(silent,noMenu){if(!ONL.slave)return;const R=ONL.db.ref('flights/'+ONL.fid);['st','sys','pf','log'].forEach(k=>R.child(k).off());if(!silent){R.child('cop').remove();R.child('pf').remove()}
  ONL.slave=false;ONL.fid=null;ONL.pf=null;CK_EYE.x=-Math.abs(CK_EYE.x);onlHud2();if(running&&!noMenu)toMenu()}
 function onlCmd(c){if(!ONL.slave)return false;ONL.db.ref('flights/'+ONL.fid+'/cmd').push(c);return true}
 // el copiloto copia el estado del capitán (con interpolación) en lugar de simular
