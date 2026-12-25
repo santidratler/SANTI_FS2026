@@ -2712,6 +2712,13 @@ function buildCockpit(type,ctx){const C=CKCFG[type]||CKCFG.a320;
   add(new THREE.BoxGeometry(.16,.1,.17),mat(0x3a444e,.6)).position.set(x0+sd*.01,.715,2.98);add(new THREE.BoxGeometry(.06,.012,.04),mat(0xc9cdd1,.5)).position.set(x0,.77,3.0);
   if(C.oit){const s=new THREE.Mesh(new THREE.PlaneGeometry(.19,.142),new THREE.MeshBasicMaterial({map:ckScreenWH(512,384,drawOIT),toneMapped:false}));s.position.set(sd*.97,.80,2.20);s.rotation.y=-sd*1.25;s.rotation.x=-.1;s.userData.ak='oit';EQ.add(s);
    const bz=add(new THREE.BoxGeometry(.215,.165,.02),blackM);bz.position.set(sd*.975,.80,2.20);bz.rotation.copy(s.rotation);bz.translateZ(-.012)}
+  else{// tablet (EFB) en un soporte junto a la ventana lateral, mirando al piloto: la misma información que las pantallas OIT del A350/A380
+   const tp=new THREE.Vector3(sd*.92,.86,2.30),ey=new THREE.Vector3(sd*.53,1.2,2.8),d=ey.clone().sub(tp).normalize();
+   const tg=new THREE.Group();tg.position.copy(tp);tg.rotation.order='YXZ';tg.rotation.y=Math.atan2(d.x,d.z);tg.rotation.x=-Math.asin(d.y);EQ.add(tg);
+   const bd=new THREE.Mesh(new THREE.BoxGeometry(.25,.178,.012),mat(0x1a1d21,.45,.2));bd.position.z=-.007;tg.add(bd);
+   const s=new THREE.Mesh(new THREE.PlaneGeometry(.228,.16),new THREE.MeshBasicMaterial({map:ckScreenWH(512,384,drawOIT),toneMapped:false}));s.position.z=.0002;s.userData.ak='oit';tg.add(s);
+   const cl=new THREE.Mesh(new THREE.BoxGeometry(.05,.03,.03),mat(0x2a2e33,.5,.3));cl.position.set(0,-.1,-.02);tg.add(cl);
+   const arm=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.16,10),mat(0x2a2e33,.5,.3));arm.position.set(sd*.07,-.11,-.05);arm.rotation.z=Math.PI/2;arm.rotation.y=sd*.5;tg.add(arm)}
   for(const dx of[-.12,.12]){const p=add(new THREE.BoxGeometry(.09,.2,.03),mat(0x30363b,.5,.4));p.position.set(sd*.53+dx,.2,2.02);p.rotation.x=-.4}
   const sg=new THREE.Group();sg.position.set(sd*.53,0,2.95);sg.userData.seat=sd;EQ.add(sg);ckRbox(.42,.1,.06,.02,mat(0x2a2f34,.6),sg).position.set(0,.18,0);add(new THREE.CylinderGeometry(.06,.08,.3,16),mat(0x2a2f34,.6),sg).position.y=.3;
   ckSeat(sg,{m:seatM,d:blackM,b:seatB},{h:.47})}
