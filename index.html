@@ -4452,7 +4452,7 @@ const eyeFor=T=>T.eyeAB?new V3(...T.eyeAB):T.eye?new V3(...T.eye):new V3(CK_EYE0
 const CK_VIEWS=[{y:0,p:-.14,f:70},{y:.18,p:-.5,f:42},{y:0,p:1.0,f:80},{y:-.62,p:-.85,f:48},{y:1.35,p:-.05,f:68}];
 let ckFrame=0,OVH_DIRTY=true;
 function updateCockpit(S,dt){
- if(!CK||!CK.g.visible)return;if(CK.ga){updateCockpitPA38(S,dt);return}ckFrame++;const L=CK.levers;
+ if(!CK||!CK.g.visible)return;if(CK.ga){if(typeof abFillCKV==='function')abFillCKV(S);updateCockpitPA38(S,dt);return}ckFrame++;const L=CK.levers;
  const ta=P.rev&&P.onGround?.6:lerp(.38,-.5,P.thr);L.thr.forEach(l=>l.rotation.x+=(ta-l.rotation.x)*Math.min(1,dt*10));
  L.flap.rotation.x=lerp(-.45,.45,P.flapT/4);L.sbk.rotation.x=lerp(-.3,.35,P.spoil);
  L.gear.position.y=(L.gear.userData.y0||0)+(P.gearT?-.02:.06);L.eng.forEach((k,i)=>k.rotation.x=P.eng[i]>0?-.5:.5);L.mode.rotation.y=P.engMode==='IGN'?-.8:0;L.pbrk.rotation.y=P.pbrk?Math.PI/2:0;
@@ -4465,6 +4465,8 @@ function updateCockpit(S,dt){
  CK.lights.dome.intensity=!pw?0:TOD==='night'?.55:TOD==='dusk'?.35:.15;
  const D=CK.du,dd=(du,f,bat)=>{drawDU(du.g,512,c=>duGate(c,272,262,()=>f(c),bat));du.t.needsUpdate=true};
  if(CK.abScr&&CK.abScr.length)abScreensTick(S);
+ // las pantallas que usan los datos del visor (CKV) también se llenan aunque esta cabina no sea la del visor (PC-12, etc.)
+ else if(typeof abFillCKV==='function'&&ckFrame%2===0)abFillCKV(S);
  else{if(ckFrame%2===0){dd(D.pfd1,c=>pfd(c,S));dd(D.nd1,c=>nd(c,S))}else{dd(D.ewd,c=>ewd(c,S));dd(D.sd,c=>sd(c,S))}
  if(ckFrame%4===1){dd(D.pfd2,c=>pfd(c,S));dd(D.nd2,c=>nd(c,S))}
  if(ckFrame%4===3){if(hasBat())drawISIS(D.isis.g,S);else{D.isis.g.fillStyle='#000';D.isis.g.fillRect(0,0,256,256)}D.isis.t.needsUpdate=true;
@@ -6391,7 +6393,7 @@ function wxTick(dt,S){WX.t+=dt;WSH.react=false;WSH.pws=null;if(P.onGround&&!(P.t
  if(WSH.hwPrev!==null){const dW=(tail-WSH.hwPrev)/Math.max(dt,1e-3),F=dW/G-W.y/V;WSH.F+=(F-WSH.F)*Math.min(1,dt*.4)}WSH.hwPrev=tail;
  if(S.raft<1500&&S.raft>20&&WSH.F>.11)WSH.react=true;
  const m=WX.mb;if(m&&!(m.until&&WX.t>m.until-60)&&S.raft<1500&&S.raft>50&&!WSH.react){const dx=m.x-P.pos.x,dz=m.z-P.pos.z,d=Math.hypot(dx,dz),ang=Math.abs(wrap(Math.atan2(dx,-dz)-S.trk));if(d<3*NM&&d>m.R*.4&&ang<.45)WSH.pws=P.onGround||S.vs>=0?'to':d<1.6*NM&&S.raft<1200?'ga':'caut'}
- if((WSH.react||WSH.pws==='ga')&&!P.onGround&&S.vs<200&&P.gear>.5)goAround('ws',true);gaTick(dt,S);towerGoAround(S)}
+ if((WSH.react||WSH.pws==='ga')&&!P.onGround&&S.vs<200&&P.gear>.5)goAround('ws',true);goAroundTick(dt,S);towerGoAround(S)}
 /* motor y al aire */
 const GA={on:false,t:0,alt:3000,nav:false,ci:0};
 function goAround(why,auto){if(GA.on||P.onGround)return;if(why==='ws'&&WX.mb&&!WX.mb.until)WX.mb.until=WX.t+300;const S=SNAP||{};GA.on=true;GA.t=0;GA.nav=false;const n0=nearestApt().r,e=ATC.end&&ATC.end.r.code===n0.code?ATC.end:ROUTE&&ROUTE.arr&&ROUTE.arr.r.code===n0.code?ROUTE.arr:(SNAP&&SNAP.ils?SNAP.ils.e:ENDS.find(x=>x.r===n0));
@@ -6412,7 +6414,7 @@ function gaCircuit(e){if(!ROUTE||!e)return;const W=ROUTE.wps.filter(w=>!w.ga),ci
  const g=[['GA1',P2(L+3*NM,0)],['GA2',P2(L+1*NM,3*NM)],['GA3',P2(-12*NM,3*NM)]].map(([id,p])=>({id,x:p.x,z:p.z,altC:alt,spd:'210',ga:true}));
  const before=W.slice(0,ci).filter(w=>!/^RW/.test(w.id)||W.indexOf(w)===0);ROUTE.wps=[...W.slice(0,1),...g,...W.slice(ci)];ROUTE.active=1;ROUTE.dirFrom=null;GA.ci=1+g.length;MCDU.dirty=true;
  if(AP.ap1&&CREW.mode==='pf'){}}
-function gaTick(dt,S){if(!GA.on)return;GA.t+=dt;
+function goAroundTick(dt,S){if(!GA.on)return;GA.t+=dt;
  if(GA.t>4&&!P.onGround&&S.vs>300&&P.gearT===1&&CREW.mode!=='off'){P.gearT=0;say('positive rate, gear up')}
  if(!GA.nav&&S.alt>GA.alt-600&&GA.t>15&&ROUTE){GA.nav=true;if(AP.ap1){AP.lat='NAV';AP.alt=GA.alt;AP.vert='ALT'}const me=CS(),sp=CSsp(),e=GA.end;atcSay(e?e.r:nearestApt().r,`${me}, siga el circuito por GA1, GA2 y GA3, mantenga ${GA.alt} pies. Después directo a CI${e?e.name:''} para una nueva aproximación ILS.`,`${sp}, siga el circuito y mantenga ${GA.alt} pies, después nueva aproximación.`,true)}
  if(ROUTE&&GA.nav&&GA.ci>0&&ROUTE.active>=GA.ci){GA.on=false;GA.nav=false;CREW.ga=false;const e=GA.end;if(AP.ap1){AP.alt=Math.round((e.elev*FT+2500)/100)*100}
