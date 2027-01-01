@@ -8113,7 +8113,7 @@ const NM_HOME_DIS={"app": "Flight Skyline", "que_es": "Diseño de la pantalla de
 // botón de Planespotting (agregado después del diseño; si exportás de nuevo desde el editor, ya viene en la lista de acciones)
 if(!NM_HOME_DIS.elementos.some(e=>e.accion==='spotting'))NM_HOME_DIS.elementos.push({capa:17,nombre:'BotonSpotting',tipo:'boton',texto:'Planespotting',posicion_por_ciento:{x:71,y:43.6,ancho:20,alto:9.9},letra:{tamano:2.4,grosor:300,fuente:'round',color:'#55c6f7',alinear:'center',cursiva:false,sombra:false,espaciado:2},caja:{color:'#ffffff',opacidad:16,esquinas:12},accion:'spotting',accion_texto:'Planespotting',icono:'',estilo:'secundario'});
 // número de versión: subirlo con cada versión nueva (lo usan el inicio y los créditos)
-const FS_VER='1.14 BETA';
+const FS_VER='1.16 BETA';
 for(const e of NM_HOME_DIS.elementos)if(/^Versi[oó]n/i.test(e.texto||''))e.texto='Versión: '+FS_VER;
 if(!NM_HOME_DIS.elementos.some(e=>e.accion==='logbook'))NM_HOME_DIS.elementos.push({capa:18,nombre:'BotonLogbook',tipo:'boton',texto:'Logbook',posicion_por_ciento:{x:71,y:31.6,ancho:20,alto:9.9},letra:{tamano:2.4,grosor:300,fuente:'round',color:'#55c6f7',alinear:'center',cursiva:false,sombra:false,espaciado:4.5},caja:{color:'#ffffff',opacidad:16,esquinas:12},accion:'logbook',accion_texto:'Logbook',icono:'',estilo:'secundario'});
 const NMH={on:false,slide:0,list:[],timer:null};
@@ -8735,14 +8735,2290 @@ function wxTick2(dt){WXL.ov+=(WXL.ovT-WXL.ov)*Math.min(1,dt*.3);WXL.rain+=(WXL.r
 
 </script>
 <script>
+/* three.js r128 examples (MIT): postprocesado para bloom, FXAA y efectos */
+( function () {
+
+	/**
+ * Full-screen textured quad shader
+ */
+	var CopyShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'opacity': {
+				value: 1.0
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform float opacity;
+
+		uniform sampler2D tDiffuse;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+			gl_FragColor = opacity * texel;
+
+		}`
+	};
+
+	THREE.CopyShader = CopyShader;
+
+} )();
+( function () {
+
+	/**
+ * Luminosity
+ * http://en.wikipedia.org/wiki/Luminosity
+ */
+
+	const LuminosityHighPassShader = {
+		shaderID: 'luminosityHighPass',
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'luminosityThreshold': {
+				value: 1.0
+			},
+			'smoothWidth': {
+				value: 1.0
+			},
+			'defaultColor': {
+				value: new THREE.Color( 0x000000 )
+			},
+			'defaultOpacity': {
+				value: 0.0
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader:
+  /* glsl */
+  `
+
+		uniform sampler2D tDiffuse;
+		uniform vec3 defaultColor;
+		uniform float defaultOpacity;
+		uniform float luminosityThreshold;
+		uniform float smoothWidth;
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vec4 texel = texture2D( tDiffuse, vUv );
+
+			vec3 luma = vec3( 0.299, 0.587, 0.114 );
+
+			float v = dot( texel.xyz, luma );
+
+			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
+
+			float alpha = smoothstep( luminosityThreshold, luminosityThreshold + smoothWidth, v );
+
+			gl_FragColor = mix( outputColor, texel, alpha );
+
+		}`
+	};
+
+	THREE.LuminosityHighPassShader = LuminosityHighPassShader;
+
+} )();
+( function () {
+
+	/**
+ * NVIDIA FXAA by Timothy Lottes
+ * http://timothylottes.blogspot.com/2011/06/fxaa3-source-released.html
+ * - WebGL port by @supereggbert
+ * http://www.glge.org/demos/fxaa/
+ */
+
+	const FXAAShader = {
+		uniforms: {
+			'tDiffuse': {
+				value: null
+			},
+			'resolution': {
+				value: new THREE.Vector2( 1 / 1024, 1 / 512 )
+			}
+		},
+		vertexShader:
+  /* glsl */
+  `
+
+		varying vec2 vUv;
+
+		void main() {
+
+			vUv = uv;
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+		}`,
+		fragmentShader: // FXAA 3.11 implementation by NVIDIA, ported to WebGL by Agost Biro (biro@archilogic.com)
+		//----------------------------------------------------------------------------------
+		// File:				es3-kepler\FXAA\assets\shaders/FXAA_DefaultES.frag
+		// SDK Version: v3.00
+		// Email:			 gameworks@nvidia.com
+		// Site:				http://developer.nvidia.com/
+		//
+		// Copyright (c) 2014-2015, NVIDIA CORPORATION. All rights reserved.
+		//
+		// Redistribution and use in source and binary forms, with or without
+		// modification, are permitted provided that the following conditions
+		// are met:
+		//	* Redistributions of source code must retain the above copyright
+		//		notice, this list of conditions and the following disclaimer.
+		//	* Redistributions in binary form must reproduce the above copyright
+		//		notice, this list of conditions and the following disclaimer in the
+		//		documentation and/or other materials provided with the distribution.
+		//	* Neither the name of NVIDIA CORPORATION nor the names of its
+		//		contributors may be used to endorse or promote products derived
+		//		from this software without specific prior written permission.
+		//
+		// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS\'\' AND ANY
+		// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+		// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+		// PURPOSE ARE DISCLAIMED.	IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+		// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+		// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+		// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+		// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+		// OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+		// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+		// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+		//
+		//----------------------------------------------------------------------------------
+
+  /* glsl */
+  `
+
+		precision highp float;
+
+		uniform sampler2D tDiffuse;
+
+		uniform vec2 resolution;
+
+		varying vec2 vUv;
+
+		#define FXAA_PC 1
+		#define FXAA_GLSL_100 1
+		#define FXAA_QUALITY_PRESET 12
+
+		#define FXAA_GREEN_AS_LUMA 1
+
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_PC_CONSOLE
+				//
+				// The console algorithm for PC is included
+				// for developers targeting really low spec machines.
+				// Likely better to just run FXAA_PC, and use a really low preset.
+				//
+				#define FXAA_PC_CONSOLE 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_GLSL_120
+				#define FXAA_GLSL_120 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_GLSL_130
+				#define FXAA_GLSL_130 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_HLSL_3
+				#define FXAA_HLSL_3 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_HLSL_4
+				#define FXAA_HLSL_4 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_HLSL_5
+				#define FXAA_HLSL_5 0
+		#endif
+		/*==========================================================================*/
+		#ifndef FXAA_GREEN_AS_LUMA
+				//
+				// For those using non-linear color,
+				// and either not able to get luma in alpha, or not wanting to,
+				// this enables FXAA to run using green as a proxy for luma.
+				// So with this enabled, no need to pack luma in alpha.
+				//
+				// This will turn off AA on anything which lacks some amount of green.
+				// Pure red and blue or combination of only R and B, will get no AA.
+				//
+				// Might want to lower the settings for both,
+				//		fxaaConsoleEdgeThresholdMin
+				//		fxaaQualityEdgeThresholdMin
+				// In order to insure AA does not get turned off on colors
+				// which contain a minor amount of green.
+				//
+				// 1 = On.
+				// 0 = Off.
+				//
+				#define FXAA_GREEN_AS_LUMA 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_EARLY_EXIT
+				//
+				// Controls algorithm\'s early exit path.
+				// On PS3 turning this ON adds 2 cycles to the shader.
+				// On 360 turning this OFF adds 10ths of a millisecond to the shader.
+				// Turning this off on console will result in a more blurry image.
+				// So this defaults to on.
+				//
+				// 1 = On.
+				// 0 = Off.
+				//
+				#define FXAA_EARLY_EXIT 1
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_DISCARD
+				//
+				// Only valid for PC OpenGL currently.
+				// Probably will not work when FXAA_GREEN_AS_LUMA = 1.
+				//
+				// 1 = Use discard on pixels which don\'t need AA.
+				//		 For APIs which enable concurrent TEX+ROP from same surface.
+				// 0 = Return unchanged color on pixels which don\'t need AA.
+				//
+				#define FXAA_DISCARD 0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_FAST_PIXEL_OFFSET
+				//
+				// Used for GLSL 120 only.
+				//
+				// 1 = GL API supports fast pixel offsets
+				// 0 = do not use fast pixel offsets
+				//
+				#ifdef GL_EXT_gpu_shader4
+						#define FXAA_FAST_PIXEL_OFFSET 1
+				#endif
+				#ifdef GL_NV_gpu_shader5
+						#define FXAA_FAST_PIXEL_OFFSET 1
+				#endif
+				#ifdef GL_ARB_gpu_shader5
+						#define FXAA_FAST_PIXEL_OFFSET 1
+				#endif
+				#ifndef FXAA_FAST_PIXEL_OFFSET
+						#define FXAA_FAST_PIXEL_OFFSET 0
+				#endif
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#ifndef FXAA_GATHER4_ALPHA
+				//
+				// 1 = API supports gather4 on alpha channel.
+				// 0 = API does not support gather4 on alpha channel.
+				//
+				#if (FXAA_HLSL_5 == 1)
+						#define FXAA_GATHER4_ALPHA 1
+				#endif
+				#ifdef GL_ARB_gpu_shader5
+						#define FXAA_GATHER4_ALPHA 1
+				#endif
+				#ifdef GL_NV_gpu_shader5
+						#define FXAA_GATHER4_ALPHA 1
+				#endif
+				#ifndef FXAA_GATHER4_ALPHA
+						#define FXAA_GATHER4_ALPHA 0
+				#endif
+		#endif
+
+
+		/*============================================================================
+														FXAA QUALITY - TUNING KNOBS
+		------------------------------------------------------------------------------
+		NOTE the other tuning knobs are now in the shader function inputs!
+		============================================================================*/
+		#ifndef FXAA_QUALITY_PRESET
+				//
+				// Choose the quality preset.
+				// This needs to be compiled into the shader as it effects code.
+				// Best option to include multiple presets is to
+				// in each shader define the preset, then include this file.
+				//
+				// OPTIONS
+				// -----------------------------------------------------------------------
+				// 10 to 15 - default medium dither (10=fastest, 15=highest quality)
+				// 20 to 29 - less dither, more expensive (20=fastest, 29=highest quality)
+				// 39			 - no dither, very expensive
+				//
+				// NOTES
+				// -----------------------------------------------------------------------
+				// 12 = slightly faster then FXAA 3.9 and higher edge quality (default)
+				// 13 = about same speed as FXAA 3.9 and better than 12
+				// 23 = closest to FXAA 3.9 visually and performance wise
+				//	_ = the lowest digit is directly related to performance
+				// _	= the highest digit is directly related to style
+				//
+				#define FXAA_QUALITY_PRESET 12
+		#endif
+
+
+		/*============================================================================
+
+															 FXAA QUALITY - PRESETS
+
+		============================================================================*/
+
+		/*============================================================================
+												 FXAA QUALITY - MEDIUM DITHER PRESETS
+		============================================================================*/
+		#if (FXAA_QUALITY_PRESET == 10)
+				#define FXAA_QUALITY_PS 3
+				#define FXAA_QUALITY_P0 1.5
+				#define FXAA_QUALITY_P1 3.0
+				#define FXAA_QUALITY_P2 12.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 11)
+				#define FXAA_QUALITY_PS 4
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 3.0
+				#define FXAA_QUALITY_P3 12.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 12)
+				#define FXAA_QUALITY_PS 5
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 4.0
+				#define FXAA_QUALITY_P4 12.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 13)
+				#define FXAA_QUALITY_PS 6
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 4.0
+				#define FXAA_QUALITY_P5 12.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 14)
+				#define FXAA_QUALITY_PS 7
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 4.0
+				#define FXAA_QUALITY_P6 12.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 15)
+				#define FXAA_QUALITY_PS 8
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 4.0
+				#define FXAA_QUALITY_P7 12.0
+		#endif
+
+		/*============================================================================
+												 FXAA QUALITY - LOW DITHER PRESETS
+		============================================================================*/
+		#if (FXAA_QUALITY_PRESET == 20)
+				#define FXAA_QUALITY_PS 3
+				#define FXAA_QUALITY_P0 1.5
+				#define FXAA_QUALITY_P1 2.0
+				#define FXAA_QUALITY_P2 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 21)
+				#define FXAA_QUALITY_PS 4
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 22)
+				#define FXAA_QUALITY_PS 5
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 23)
+				#define FXAA_QUALITY_PS 6
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 24)
+				#define FXAA_QUALITY_PS 7
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 3.0
+				#define FXAA_QUALITY_P6 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 25)
+				#define FXAA_QUALITY_PS 8
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 4.0
+				#define FXAA_QUALITY_P7 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 26)
+				#define FXAA_QUALITY_PS 9
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 2.0
+				#define FXAA_QUALITY_P7 4.0
+				#define FXAA_QUALITY_P8 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 27)
+				#define FXAA_QUALITY_PS 10
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 2.0
+				#define FXAA_QUALITY_P7 2.0
+				#define FXAA_QUALITY_P8 4.0
+				#define FXAA_QUALITY_P9 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 28)
+				#define FXAA_QUALITY_PS 11
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 2.0
+				#define FXAA_QUALITY_P7 2.0
+				#define FXAA_QUALITY_P8 2.0
+				#define FXAA_QUALITY_P9 4.0
+				#define FXAA_QUALITY_P10 8.0
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_QUALITY_PRESET == 29)
+				#define FXAA_QUALITY_PS 12
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.5
+				#define FXAA_QUALITY_P2 2.0
+				#define FXAA_QUALITY_P3 2.0
+				#define FXAA_QUALITY_P4 2.0
+				#define FXAA_QUALITY_P5 2.0
+				#define FXAA_QUALITY_P6 2.0
+				#define FXAA_QUALITY_P7 2.0
+				#define FXAA_QUALITY_P8 2.0
+				#define FXAA_QUALITY_P9 2.0
+				#define FXAA_QUALITY_P10 4.0
+				#define FXAA_QUALITY_P11 8.0
+		#endif
+
+		/*============================================================================
+												 FXAA QUALITY - EXTREME QUALITY
+		============================================================================*/
+		#if (FXAA_QUALITY_PRESET == 39)
+				#define FXAA_QUALITY_PS 12
+				#define FXAA_QUALITY_P0 1.0
+				#define FXAA_QUALITY_P1 1.0
+				#define FXAA_QUALITY_P2 1.0
+				#define FXAA_QUALITY_P3 1.0
+				#define FXAA_QUALITY_P4 1.0
+				#define FXAA_QUALITY_P5 1.5
+				#define FXAA_QUALITY_P6 2.0
+				#define FXAA_QUALITY_P7 2.0
+				#define FXAA_QUALITY_P8 2.0
+				#define FXAA_QUALITY_P9 2.0
+				#define FXAA_QUALITY_P10 4.0
+				#define FXAA_QUALITY_P11 8.0
+		#endif
+
+
+
+		/*============================================================================
+
+																		API PORTING
+
+		============================================================================*/
+		#if (FXAA_GLSL_100 == 1) || (FXAA_GLSL_120 == 1) || (FXAA_GLSL_130 == 1)
+				#define FxaaBool bool
+				#define FxaaDiscard discard
+				#define FxaaFloat float
+				#define FxaaFloat2 vec2
+				#define FxaaFloat3 vec3
+				#define FxaaFloat4 vec4
+				#define FxaaHalf float
+				#define FxaaHalf2 vec2
+				#define FxaaHalf3 vec3
+				#define FxaaHalf4 vec4
+				#define FxaaInt2 ivec2
+				#define FxaaSat(x) clamp(x, 0.0, 1.0)
+				#define FxaaTex sampler2D
+		#else
+				#define FxaaBool bool
+				#define FxaaDiscard clip(-1)
+				#define FxaaFloat float
+				#define FxaaFloat2 float2
+				#define FxaaFloat3 float3
+				#define FxaaFloat4 float4
+				#define FxaaHalf half
+				#define FxaaHalf2 half2
+				#define FxaaHalf3 half3
+				#define FxaaHalf4 half4
+				#define FxaaSat(x) saturate(x)
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_GLSL_100 == 1)
+			#define FxaaTexTop(t, p) texture2D(t, p, 0.0)
+			#define FxaaTexOff(t, p, o, r) texture2D(t, p + (o * r), 0.0)
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_GLSL_120 == 1)
+				// Requires,
+				//	#version 120
+				// And at least,
+				//	#extension GL_EXT_gpu_shader4 : enable
+				//	(or set FXAA_FAST_PIXEL_OFFSET 1 to work like DX9)
+				#define FxaaTexTop(t, p) texture2DLod(t, p, 0.0)
+				#if (FXAA_FAST_PIXEL_OFFSET == 1)
+						#define FxaaTexOff(t, p, o, r) texture2DLodOffset(t, p, 0.0, o)
+				#else
+						#define FxaaTexOff(t, p, o, r) texture2DLod(t, p + (o * r), 0.0)
+				#endif
+				#if (FXAA_GATHER4_ALPHA == 1)
+						// use #extension GL_ARB_gpu_shader5 : enable
+						#define FxaaTexAlpha4(t, p) textureGather(t, p, 3)
+						#define FxaaTexOffAlpha4(t, p, o) textureGatherOffset(t, p, o, 3)
+						#define FxaaTexGreen4(t, p) textureGather(t, p, 1)
+						#define FxaaTexOffGreen4(t, p, o) textureGatherOffset(t, p, o, 1)
+				#endif
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_GLSL_130 == 1)
+				// Requires "#version 130" or better
+				#define FxaaTexTop(t, p) textureLod(t, p, 0.0)
+				#define FxaaTexOff(t, p, o, r) textureLodOffset(t, p, 0.0, o)
+				#if (FXAA_GATHER4_ALPHA == 1)
+						// use #extension GL_ARB_gpu_shader5 : enable
+						#define FxaaTexAlpha4(t, p) textureGather(t, p, 3)
+						#define FxaaTexOffAlpha4(t, p, o) textureGatherOffset(t, p, o, 3)
+						#define FxaaTexGreen4(t, p) textureGather(t, p, 1)
+						#define FxaaTexOffGreen4(t, p, o) textureGatherOffset(t, p, o, 1)
+				#endif
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_HLSL_3 == 1)
+				#define FxaaInt2 float2
+				#define FxaaTex sampler2D
+				#define FxaaTexTop(t, p) tex2Dlod(t, float4(p, 0.0, 0.0))
+				#define FxaaTexOff(t, p, o, r) tex2Dlod(t, float4(p + (o * r), 0, 0))
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_HLSL_4 == 1)
+				#define FxaaInt2 int2
+				struct FxaaTex { SamplerState smpl; Texture2D tex; };
+				#define FxaaTexTop(t, p) t.tex.SampleLevel(t.smpl, p, 0.0)
+				#define FxaaTexOff(t, p, o, r) t.tex.SampleLevel(t.smpl, p, 0.0, o)
+		#endif
+		/*--------------------------------------------------------------------------*/
+		#if (FXAA_HLSL_5 == 1)
+				#define FxaaInt2 int2
+				struct FxaaTex { SamplerState smpl; Texture2D tex; };
+				#define FxaaTexTop(t, p) t.tex.SampleLevel(t.smpl, p, 0.0)
+				#define FxaaTexOff(t, p, o, r) t.tex.SampleLevel(t.smpl, p, 0.0, o)
+				#define FxaaTexAlpha4(t, p) t.tex.GatherAlpha(t.smpl, p)
+				#define FxaaTexOffAlpha4(t, p, o) t.tex.GatherAlpha(t.smpl, p, o)
+				#define FxaaTexGreen4(t, p) t.tex.GatherGreen(t.smpl, p)
+				#define FxaaTexOffGreen4(t, p, o) t.tex.GatherGreen(t.smpl, p, o)
+		#endif
+
+
+		/*============================================================================
+											 GREEN AS LUMA OPTION SUPPORT FUNCTION
+		============================================================================*/
+		#if (FXAA_GREEN_AS_LUMA == 0)
+				FxaaFloat FxaaLuma(FxaaFloat4 rgba) { return rgba.w; }
+		#else
+				FxaaFloat FxaaLuma(FxaaFloat4 rgba) { return rgba.y; }
+		#endif
+
+
+
+
+		/*============================================================================
+
+																 FXAA3 QUALITY - PC
+
+		============================================================================*/
+		#if (FXAA_PC == 1)
+		/*--------------------------------------------------------------------------*/
+		FxaaFloat4 FxaaPixelShader(
+				//
+				// Use noperspective interpolation here (turn off perspective interpolation).
+				// {xy} = center of pixel
+				FxaaFloat2 pos,
+				//
+				// Used only for FXAA Console, and not used on the 360 version.
+				// Use noperspective interpolation here (turn off perspective interpolation).
+				// {xy_} = upper left of pixel
+				// {_zw} = lower right of pixel
+				FxaaFloat4 fxaaConsolePosPos,
+				//
+				// Input color texture.
+				// {rgb_} = color in linear or perceptual color space
+				// if (FXAA_GREEN_AS_LUMA == 0)
+				//		 {__a} = luma in perceptual color space (not linear)
+				FxaaTex tex,
+				//
+				// Only used on the optimized 360 version of FXAA Console.
+				// For everything but 360, just use the same input here as for "tex".
+				// For 360, same texture, just alias with a 2nd sampler.
+				// This sampler needs to have an exponent bias of -1.
+				FxaaTex fxaaConsole360TexExpBiasNegOne,
+				//
+				// Only used on the optimized 360 version of FXAA Console.
+				// For everything but 360, just use the same input here as for "tex".
+				// For 360, same texture, just alias with a 3nd sampler.
+				// This sampler needs to have an exponent bias of -2.
+				FxaaTex fxaaConsole360TexExpBiasNegTwo,
+				//
+				// Only used on FXAA Quality.
+				// This must be from a constant/uniform.
+				// {x_} = 1.0/screenWidthInPixels
+				// {_y} = 1.0/screenHeightInPixels
+				FxaaFloat2 fxaaQualityRcpFrame,
+				//
+				// Only used on FXAA Console.
+				// This must be from a constant/uniform.
+				// This effects sub-pixel AA quality and inversely sharpness.
+				//	 Where N ranges between,
+				//		 N = 0.50 (default)
+				//		 N = 0.33 (sharper)
+				// {x__} = -N/screenWidthInPixels
+				// {_y_} = -N/screenHeightInPixels
+				// {_z_} =	N/screenWidthInPixels
+				// {__w} =	N/screenHeightInPixels
+				FxaaFloat4 fxaaConsoleRcpFrameOpt,
+				//
+				// Only used on FXAA Console.
+				// Not used on 360, but used on PS3 and PC.
+				// This must be from a constant/uniform.
+				// {x__} = -2.0/screenWidthInPixels
+				// {_y_} = -2.0/screenHeightInPixels
+				// {_z_} =	2.0/screenWidthInPixels
+				// {__w} =	2.0/screenHeightInPixels
+				FxaaFloat4 fxaaConsoleRcpFrameOpt2,
+				//
+				// Only used on FXAA Console.
+				// Only used on 360 in place of fxaaConsoleRcpFrameOpt2.
+				// This must be from a constant/uniform.
+				// {x__} =	8.0/screenWidthInPixels
+				// {_y_} =	8.0/screenHeightInPixels
+				// {_z_} = -4.0/screenWidthInPixels
+				// {__w} = -4.0/screenHeightInPixels
+				FxaaFloat4 fxaaConsole360RcpFrameOpt2,
+				//
+				// Only used on FXAA Quality.
+				// This used to be the FXAA_QUALITY_SUBPIX define.
+				// It is here now to allow easier tuning.
+				// Choose the amount of sub-pixel aliasing removal.
+				// This can effect sharpness.
+				//	 1.00 - upper limit (softer)
+				//	 0.75 - default amount of filtering
+				//	 0.50 - lower limit (sharper, less sub-pixel aliasing removal)
+				//	 0.25 - almost off
+				//	 0.00 - completely off
+				FxaaFloat fxaaQualitySubpix,
+				//
+				// Only used on FXAA Quality.
+				// This used to be the FXAA_QUALITY_EDGE_THRESHOLD define.
+				// It is here now to allow easier tuning.
+				// The minimum amount of local contrast required to apply algorithm.
+				//	 0.333 - too little (faster)
+				//	 0.250 - low quality
+				//	 0.166 - default
+				//	 0.125 - high quality
+				//	 0.063 - overkill (slower)
+				FxaaFloat fxaaQualityEdgeThreshold,
+				//
+				// Only used on FXAA Quality.
+				// This used to be the FXAA_QUALITY_EDGE_THRESHOLD_MIN define.
+				// It is here now to allow easier tuning.
+				// Trims the algorithm from processing darks.
+				//	 0.0833 - upper limit (default, the start of visible unfiltered edges)
+				//	 0.0625 - high quality (faster)
+				//	 0.0312 - visible limit (slower)
+				// Special notes when using FXAA_GREEN_AS_LUMA,
+				//	 Likely want to set this to zero.
+				//	 As colors that are mostly not-green
+				//	 will appear very dark in the green channel!
+				//	 Tune by looking at mostly non-green content,
+				//	 then start at zero and increase until aliasing is a problem.
+				FxaaFloat fxaaQualityEdgeThresholdMin,
+				//
+				// Only used on FXAA Console.
+				// This used to be the FXAA_CONSOLE_EDGE_SHARPNESS define.
+				// It is here now to allow easier tuning.
+				// This does not effect PS3, as this needs to be compiled in.
+				//	 Use FXAA_CONSOLE_PS3_EDGE_SHARPNESS for PS3.
+				//	 Due to the PS3 being ALU bound,
+				//	 there are only three safe values here: 2 and 4 and 8.
+				//	 These options use the shaders ability to a free *|/ by 2|4|8.
+				// For all other platforms can be a non-power of two.
+				//	 8.0 is sharper (default!!!)
+				//	 4.0 is softer
+				//	 2.0 is really soft (good only for vector graphics inputs)
+				FxaaFloat fxaaConsoleEdgeSharpness,
+				//
+				// Only used on FXAA Console.
+				// This used to be the FXAA_CONSOLE_EDGE_THRESHOLD define.
+				// It is here now to allow easier tuning.
+				// This does not effect PS3, as this needs to be compiled in.
+				//	 Use FXAA_CONSOLE_PS3_EDGE_THRESHOLD for PS3.
+				//	 Due to the PS3 being ALU bound,
+				//	 there are only two safe values here: 1/4 and 1/8.
+				//	 These options use the shaders ability to a free *|/ by 2|4|8.
+				// The console setting has a different mapping than the quality setting.
+				// Other platforms can use other values.
+				//	 0.125 leaves less aliasing, but is softer (default!!!)
+				//	 0.25 leaves more aliasing, and is sharper
+				FxaaFloat fxaaConsoleEdgeThreshold,
+				//
+				// Only used on FXAA Console.
+				// This used to be the FXAA_CONSOLE_EDGE_THRESHOLD_MIN define.
+				// It is here now to allow easier tuning.
+				// Trims the algorithm from processing darks.
+				// The console setting has a different mapping than the quality setting.
+				// This only applies when FXAA_EARLY_EXIT is 1.
+				// This does not apply to PS3,
+				// PS3 was simplified to avoid more shader instructions.
+				//	 0.06 - faster but more aliasing in darks
+				//	 0.05 - default
+				//	 0.04 - slower and less aliasing in darks
+				// Special notes when using FXAA_GREEN_AS_LUMA,
+				//	 Likely want to set this to zero.
+				//	 As colors that are mostly not-green
+				//	 will appear very dark in the green channel!
+				//	 Tune by looking at mostly non-green content,
+				//	 then start at zero and increase until aliasing is a problem.
+				FxaaFloat fxaaConsoleEdgeThresholdMin,
+				//
+				// Extra constants for 360 FXAA Console only.
+				// Use zeros or anything else for other platforms.
+				// These must be in physical constant registers and NOT immediates.
+				// Immediates will result in compiler un-optimizing.
+				// {xyzw} = float4(1.0, -1.0, 0.25, -0.25)
+				FxaaFloat4 fxaaConsole360ConstDir
+		) {
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat2 posM;
+				posM.x = pos.x;
+				posM.y = pos.y;
+				#if (FXAA_GATHER4_ALPHA == 1)
+						#if (FXAA_DISCARD == 0)
+								FxaaFloat4 rgbyM = FxaaTexTop(tex, posM);
+								#if (FXAA_GREEN_AS_LUMA == 0)
+										#define lumaM rgbyM.w
+								#else
+										#define lumaM rgbyM.y
+								#endif
+						#endif
+						#if (FXAA_GREEN_AS_LUMA == 0)
+								FxaaFloat4 luma4A = FxaaTexAlpha4(tex, posM);
+								FxaaFloat4 luma4B = FxaaTexOffAlpha4(tex, posM, FxaaInt2(-1, -1));
+						#else
+								FxaaFloat4 luma4A = FxaaTexGreen4(tex, posM);
+								FxaaFloat4 luma4B = FxaaTexOffGreen4(tex, posM, FxaaInt2(-1, -1));
+						#endif
+						#if (FXAA_DISCARD == 1)
+								#define lumaM luma4A.w
+						#endif
+						#define lumaE luma4A.z
+						#define lumaS luma4A.x
+						#define lumaSE luma4A.y
+						#define lumaNW luma4B.w
+						#define lumaN luma4B.z
+						#define lumaW luma4B.x
+				#else
+						FxaaFloat4 rgbyM = FxaaTexTop(tex, posM);
+						#if (FXAA_GREEN_AS_LUMA == 0)
+								#define lumaM rgbyM.w
+						#else
+								#define lumaM rgbyM.y
+						#endif
+						#if (FXAA_GLSL_100 == 1)
+							FxaaFloat lumaS = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2( 0.0, 1.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaE = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2( 1.0, 0.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaN = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2( 0.0,-1.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaW = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2(-1.0, 0.0), fxaaQualityRcpFrame.xy));
+						#else
+							FxaaFloat lumaS = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2( 0, 1), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaE = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2( 1, 0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaN = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2( 0,-1), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaW = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2(-1, 0), fxaaQualityRcpFrame.xy));
+						#endif
+				#endif
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat maxSM = max(lumaS, lumaM);
+				FxaaFloat minSM = min(lumaS, lumaM);
+				FxaaFloat maxESM = max(lumaE, maxSM);
+				FxaaFloat minESM = min(lumaE, minSM);
+				FxaaFloat maxWN = max(lumaN, lumaW);
+				FxaaFloat minWN = min(lumaN, lumaW);
+				FxaaFloat rangeMax = max(maxWN, maxESM);
+				FxaaFloat rangeMin = min(minWN, minESM);
+				FxaaFloat rangeMaxScaled = rangeMax * fxaaQualityEdgeThreshold;
+				FxaaFloat range = rangeMax - rangeMin;
+				FxaaFloat rangeMaxClamped = max(fxaaQualityEdgeThresholdMin, rangeMaxScaled);
+				FxaaBool earlyExit = range < rangeMaxClamped;
+		/*--------------------------------------------------------------------------*/
+				if(earlyExit)
+						#if (FXAA_DISCARD == 1)
+								FxaaDiscard;
+						#else
+								return rgbyM;
+						#endif
+		/*--------------------------------------------------------------------------*/
+				#if (FXAA_GATHER4_ALPHA == 0)
+						#if (FXAA_GLSL_100 == 1)
+							FxaaFloat lumaNW = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2(-1.0,-1.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaSE = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2( 1.0, 1.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaNE = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2( 1.0,-1.0), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaSW = FxaaLuma(FxaaTexOff(tex, posM, FxaaFloat2(-1.0, 1.0), fxaaQualityRcpFrame.xy));
+						#else
+							FxaaFloat lumaNW = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2(-1,-1), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaSE = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2( 1, 1), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaNE = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2( 1,-1), fxaaQualityRcpFrame.xy));
+							FxaaFloat lumaSW = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2(-1, 1), fxaaQualityRcpFrame.xy));
+						#endif
+				#else
+						FxaaFloat lumaNE = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2(1, -1), fxaaQualityRcpFrame.xy));
+						FxaaFloat lumaSW = FxaaLuma(FxaaTexOff(tex, posM, FxaaInt2(-1, 1), fxaaQualityRcpFrame.xy));
+				#endif
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat lumaNS = lumaN + lumaS;
+				FxaaFloat lumaWE = lumaW + lumaE;
+				FxaaFloat subpixRcpRange = 1.0/range;
+				FxaaFloat subpixNSWE = lumaNS + lumaWE;
+				FxaaFloat edgeHorz1 = (-2.0 * lumaM) + lumaNS;
+				FxaaFloat edgeVert1 = (-2.0 * lumaM) + lumaWE;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat lumaNESE = lumaNE + lumaSE;
+				FxaaFloat lumaNWNE = lumaNW + lumaNE;
+				FxaaFloat edgeHorz2 = (-2.0 * lumaE) + lumaNESE;
+				FxaaFloat edgeVert2 = (-2.0 * lumaN) + lumaNWNE;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat lumaNWSW = lumaNW + lumaSW;
+				FxaaFloat lumaSWSE = lumaSW + lumaSE;
+				FxaaFloat edgeHorz4 = (abs(edgeHorz1) * 2.0) + abs(edgeHorz2);
+				FxaaFloat edgeVert4 = (abs(edgeVert1) * 2.0) + abs(edgeVert2);
+				FxaaFloat edgeHorz3 = (-2.0 * lumaW) + lumaNWSW;
+				FxaaFloat edgeVert3 = (-2.0 * lumaS) + lumaSWSE;
+				FxaaFloat edgeHorz = abs(edgeHorz3) + edgeHorz4;
+				FxaaFloat edgeVert = abs(edgeVert3) + edgeVert4;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat subpixNWSWNESE = lumaNWSW + lumaNESE;
+				FxaaFloat lengthSign = fxaaQualityRcpFrame.x;
+				FxaaBool horzSpan = edgeHorz >= edgeVert;
+				FxaaFloat subpixA = subpixNSWE * 2.0 + subpixNWSWNESE;
+		/*--------------------------------------------------------------------------*/
+				if(!horzSpan) lumaN = lumaW;
+				if(!horzSpan) lumaS = lumaE;
+				if(horzSpan) lengthSign = fxaaQualityRcpFrame.y;
+				FxaaFloat subpixB = (subpixA * (1.0/12.0)) - lumaM;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat gradientN = lumaN - lumaM;
+				FxaaFloat gradientS = lumaS - lumaM;
+				FxaaFloat lumaNN = lumaN + lumaM;
+				FxaaFloat lumaSS = lumaS + lumaM;
+				FxaaBool pairN = abs(gradientN) >= abs(gradientS);
+				FxaaFloat gradient = max(abs(gradientN), abs(gradientS));
+				if(pairN) lengthSign = -lengthSign;
+				FxaaFloat subpixC = FxaaSat(abs(subpixB) * subpixRcpRange);
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat2 posB;
+				posB.x = posM.x;
+				posB.y = posM.y;
+				FxaaFloat2 offNP;
+				offNP.x = (!horzSpan) ? 0.0 : fxaaQualityRcpFrame.x;
+				offNP.y = ( horzSpan) ? 0.0 : fxaaQualityRcpFrame.y;
+				if(!horzSpan) posB.x += lengthSign * 0.5;
+				if( horzSpan) posB.y += lengthSign * 0.5;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat2 posN;
+				posN.x = posB.x - offNP.x * FXAA_QUALITY_P0;
+				posN.y = posB.y - offNP.y * FXAA_QUALITY_P0;
+				FxaaFloat2 posP;
+				posP.x = posB.x + offNP.x * FXAA_QUALITY_P0;
+				posP.y = posB.y + offNP.y * FXAA_QUALITY_P0;
+				FxaaFloat subpixD = ((-2.0)*subpixC) + 3.0;
+				FxaaFloat lumaEndN = FxaaLuma(FxaaTexTop(tex, posN));
+				FxaaFloat subpixE = subpixC * subpixC;
+				FxaaFloat lumaEndP = FxaaLuma(FxaaTexTop(tex, posP));
+		/*--------------------------------------------------------------------------*/
+				if(!pairN) lumaNN = lumaSS;
+				FxaaFloat gradientScaled = gradient * 1.0/4.0;
+				FxaaFloat lumaMM = lumaM - lumaNN * 0.5;
+				FxaaFloat subpixF = subpixD * subpixE;
+				FxaaBool lumaMLTZero = lumaMM < 0.0;
+		/*--------------------------------------------------------------------------*/
+				lumaEndN -= lumaNN * 0.5;
+				lumaEndP -= lumaNN * 0.5;
+				FxaaBool doneN = abs(lumaEndN) >= gradientScaled;
+				FxaaBool doneP = abs(lumaEndP) >= gradientScaled;
+				if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P1;
+				if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P1;
+				FxaaBool doneNP = (!doneN) || (!doneP);
+				if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P1;
+				if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P1;
+		/*--------------------------------------------------------------------------*/
+				if(doneNP) {
+						if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+						if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+						if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+						if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+						doneN = abs(lumaEndN) >= gradientScaled;
+						doneP = abs(lumaEndP) >= gradientScaled;
+						if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P2;
+						if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P2;
+						doneNP = (!doneN) || (!doneP);
+						if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P2;
+						if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P2;
+		/*--------------------------------------------------------------------------*/
+						#if (FXAA_QUALITY_PS > 3)
+						if(doneNP) {
+								if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+								if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+								if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+								if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+								doneN = abs(lumaEndN) >= gradientScaled;
+								doneP = abs(lumaEndP) >= gradientScaled;
+								if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P3;
+								if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P3;
+								doneNP = (!doneN) || (!doneP);
+								if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P3;
+								if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P3;
+		/*--------------------------------------------------------------------------*/
+								#if (FXAA_QUALITY_PS > 4)
+								if(doneNP) {
+										if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+										if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+										if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+										if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+										doneN = abs(lumaEndN) >= gradientScaled;
+										doneP = abs(lumaEndP) >= gradientScaled;
+										if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P4;
+										if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P4;
+										doneNP = (!doneN) || (!doneP);
+										if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P4;
+										if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P4;
+		/*--------------------------------------------------------------------------*/
+										#if (FXAA_QUALITY_PS > 5)
+										if(doneNP) {
+												if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+												if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+												if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+												if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+												doneN = abs(lumaEndN) >= gradientScaled;
+												doneP = abs(lumaEndP) >= gradientScaled;
+												if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P5;
+												if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P5;
+												doneNP = (!doneN) || (!doneP);
+												if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P5;
+												if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P5;
+		/*--------------------------------------------------------------------------*/
+												#if (FXAA_QUALITY_PS > 6)
+												if(doneNP) {
+														if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+														if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+														if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+														if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+														doneN = abs(lumaEndN) >= gradientScaled;
+														doneP = abs(lumaEndP) >= gradientScaled;
+														if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P6;
+														if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P6;
+														doneNP = (!doneN) || (!doneP);
+														if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P6;
+														if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P6;
+		/*--------------------------------------------------------------------------*/
+														#if (FXAA_QUALITY_PS > 7)
+														if(doneNP) {
+																if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+																if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+																if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+																if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+																doneN = abs(lumaEndN) >= gradientScaled;
+																doneP = abs(lumaEndP) >= gradientScaled;
+																if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P7;
+																if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P7;
+																doneNP = (!doneN) || (!doneP);
+																if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P7;
+																if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P7;
+		/*--------------------------------------------------------------------------*/
+				#if (FXAA_QUALITY_PS > 8)
+				if(doneNP) {
+						if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+						if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+						if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+						if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+						doneN = abs(lumaEndN) >= gradientScaled;
+						doneP = abs(lumaEndP) >= gradientScaled;
+						if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P8;
+						if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P8;
+						doneNP = (!doneN) || (!doneP);
+						if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P8;
+						if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P8;
+		/*--------------------------------------------------------------------------*/
+						#if (FXAA_QUALITY_PS > 9)
+						if(doneNP) {
+								if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+								if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+								if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+								if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+								doneN = abs(lumaEndN) >= gradientScaled;
+								doneP = abs(lumaEndP) >= gradientScaled;
+								if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P9;
+								if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P9;
+								doneNP = (!doneN) || (!doneP);
+								if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P9;
+								if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P9;
+		/*--------------------------------------------------------------------------*/
+								#if (FXAA_QUALITY_PS > 10)
+								if(doneNP) {
+										if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+										if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+										if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+										if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+										doneN = abs(lumaEndN) >= gradientScaled;
+										doneP = abs(lumaEndP) >= gradientScaled;
+										if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P10;
+										if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P10;
+										doneNP = (!doneN) || (!doneP);
+										if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P10;
+										if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P10;
+		/*--------------------------------------------------------------------------*/
+										#if (FXAA_QUALITY_PS > 11)
+										if(doneNP) {
+												if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+												if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+												if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+												if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+												doneN = abs(lumaEndN) >= gradientScaled;
+												doneP = abs(lumaEndP) >= gradientScaled;
+												if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P11;
+												if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P11;
+												doneNP = (!doneN) || (!doneP);
+												if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P11;
+												if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P11;
+		/*--------------------------------------------------------------------------*/
+												#if (FXAA_QUALITY_PS > 12)
+												if(doneNP) {
+														if(!doneN) lumaEndN = FxaaLuma(FxaaTexTop(tex, posN.xy));
+														if(!doneP) lumaEndP = FxaaLuma(FxaaTexTop(tex, posP.xy));
+														if(!doneN) lumaEndN = lumaEndN - lumaNN * 0.5;
+														if(!doneP) lumaEndP = lumaEndP - lumaNN * 0.5;
+														doneN = abs(lumaEndN) >= gradientScaled;
+														doneP = abs(lumaEndP) >= gradientScaled;
+														if(!doneN) posN.x -= offNP.x * FXAA_QUALITY_P12;
+														if(!doneN) posN.y -= offNP.y * FXAA_QUALITY_P12;
+														doneNP = (!doneN) || (!doneP);
+														if(!doneP) posP.x += offNP.x * FXAA_QUALITY_P12;
+														if(!doneP) posP.y += offNP.y * FXAA_QUALITY_P12;
+		/*--------------------------------------------------------------------------*/
+												}
+												#endif
+		/*--------------------------------------------------------------------------*/
+										}
+										#endif
+		/*--------------------------------------------------------------------------*/
+								}
+								#endif
+		/*--------------------------------------------------------------------------*/
+						}
+						#endif
+		/*--------------------------------------------------------------------------*/
+				}
+				#endif
+		/*--------------------------------------------------------------------------*/
+														}
+														#endif
+		/*--------------------------------------------------------------------------*/
+												}
+												#endif
+		/*--------------------------------------------------------------------------*/
+										}
+										#endif
+		/*--------------------------------------------------------------------------*/
+								}
+								#endif
+		/*--------------------------------------------------------------------------*/
+						}
+						#endif
+		/*--------------------------------------------------------------------------*/
+				}
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat dstN = posM.x - posN.x;
+				FxaaFloat dstP = posP.x - posM.x;
+				if(!horzSpan) dstN = posM.y - posN.y;
+				if(!horzSpan) dstP = posP.y - posM.y;
+		/*--------------------------------------------------------------------------*/
+				FxaaBool goodSpanN = (lumaEndN < 0.0) != lumaMLTZero;
+				FxaaFloat spanLength = (dstP + dstN);
+				FxaaBool goodSpanP = (lumaEndP < 0.0) != lumaMLTZero;
+				FxaaFloat spanLengthRcp = 1.0/spanLength;
+		/*--------------------------------------------------------------------------*/
+				FxaaBool directionN = dstN < dstP;
+				FxaaFloat dst = min(dstN, dstP);
+				FxaaBool goodSpan = directionN ? goodSpanN : goodSpanP;
+				FxaaFloat subpixG = subpixF * subpixF;
+				FxaaFloat pixelOffset = (dst * (-spanLengthRcp)) + 0.5;
+				FxaaFloat subpixH = subpixG * fxaaQualitySubpix;
+		/*--------------------------------------------------------------------------*/
+				FxaaFloat pixelOffsetGood = goodSpan ? pixelOffset : 0.0;
+				FxaaFloat pixelOffsetSubpix = max(pixelOffsetGood, subpixH);
+				if(!horzSpan) posM.x += pixelOffsetSubpix * lengthSign;
+				if( horzSpan) posM.y += pixelOffsetSubpix * lengthSign;
+				#if (FXAA_DISCARD == 1)
+						return FxaaTexTop(tex, posM);
+				#else
+						return FxaaFloat4(FxaaTexTop(tex, posM).xyz, lumaM);
+				#endif
+		}
+		/*==========================================================================*/
+		#endif
+
+		void main() {
+			gl_FragColor = FxaaPixelShader(
+				vUv,
+				vec4(0.0),
+				tDiffuse,
+				tDiffuse,
+				tDiffuse,
+				resolution,
+				vec4(0.0),
+				vec4(0.0),
+				vec4(0.0),
+				0.75,
+				0.166,
+				0.0833,
+				0.0,
+				0.0,
+				0.0,
+				vec4(0.0)
+			);
+
+			// TODO avoid querying texture twice for same texel
+			gl_FragColor.a = texture2D(tDiffuse, vUv).a;
+		}`
+	};
+
+	THREE.FXAAShader = FXAAShader;
+
+} )();
+( function () {
+
+	class EffectComposer {
+
+		constructor( renderer, renderTarget ) {
+
+			this.renderer = renderer;
+
+			if ( renderTarget === undefined ) {
+
+				const parameters = {
+					minFilter: THREE.LinearFilter,
+					magFilter: THREE.LinearFilter,
+					format: THREE.RGBAFormat
+				};
+				const size = renderer.getSize( new THREE.Vector2() );
+				this._pixelRatio = renderer.getPixelRatio();
+				this._width = size.width;
+				this._height = size.height;
+				renderTarget = new THREE.WebGLRenderTarget( this._width * this._pixelRatio, this._height * this._pixelRatio, parameters );
+				renderTarget.texture.name = 'EffectComposer.rt1';
+
+			} else {
+
+				this._pixelRatio = 1;
+				this._width = renderTarget.width;
+				this._height = renderTarget.height;
+
+			}
+
+			this.renderTarget1 = renderTarget;
+			this.renderTarget2 = renderTarget.clone();
+			this.renderTarget2.texture.name = 'EffectComposer.rt2';
+			this.writeBuffer = this.renderTarget1;
+			this.readBuffer = this.renderTarget2;
+			this.renderToScreen = true;
+			this.passes = []; // dependencies
+
+			if ( THREE.CopyShader === undefined ) {
+
+				console.error( 'THREE.EffectComposer relies on THREE.CopyShader' );
+
+			}
+
+			if ( THREE.ShaderPass === undefined ) {
+
+				console.error( 'THREE.EffectComposer relies on THREE.ShaderPass' );
+
+			}
+
+			this.copyPass = new THREE.ShaderPass( THREE.CopyShader );
+			this.clock = new THREE.Clock();
+
+		}
+
+		swapBuffers() {
+
+			const tmp = this.readBuffer;
+			this.readBuffer = this.writeBuffer;
+			this.writeBuffer = tmp;
+
+		}
+
+		addPass( pass ) {
+
+			this.passes.push( pass );
+			pass.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+		}
+
+		insertPass( pass, index ) {
+
+			this.passes.splice( index, 0, pass );
+			pass.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+		}
+
+		removePass( pass ) {
+
+			const index = this.passes.indexOf( pass );
+
+			if ( index !== - 1 ) {
+
+				this.passes.splice( index, 1 );
+
+			}
+
+		}
+
+		isLastEnabledPass( passIndex ) {
+
+			for ( let i = passIndex + 1; i < this.passes.length; i ++ ) {
+
+				if ( this.passes[ i ].enabled ) {
+
+					return false;
+
+				}
+
+			}
+
+			return true;
+
+		}
+
+		render( deltaTime ) {
+
+			// deltaTime value is in seconds
+			if ( deltaTime === undefined ) {
+
+				deltaTime = this.clock.getDelta();
+
+			}
+
+			const currentRenderTarget = this.renderer.getRenderTarget();
+			let maskActive = false;
+
+			for ( let i = 0, il = this.passes.length; i < il; i ++ ) {
+
+				const pass = this.passes[ i ];
+				if ( pass.enabled === false ) continue;
+				pass.renderToScreen = this.renderToScreen && this.isLastEnabledPass( i );
+				pass.render( this.renderer, this.writeBuffer, this.readBuffer, deltaTime, maskActive );
+
+				if ( pass.needsSwap ) {
+
+					if ( maskActive ) {
+
+						const context = this.renderer.getContext();
+						const stencil = this.renderer.state.buffers.stencil; //context.stencilFunc( context.NOTEQUAL, 1, 0xffffffff );
+
+						stencil.setFunc( context.NOTEQUAL, 1, 0xffffffff );
+						this.copyPass.render( this.renderer, this.writeBuffer, this.readBuffer, deltaTime ); //context.stencilFunc( context.EQUAL, 1, 0xffffffff );
+
+						stencil.setFunc( context.EQUAL, 1, 0xffffffff );
+
+					}
+
+					this.swapBuffers();
+
+				}
+
+				if ( THREE.MaskPass !== undefined ) {
+
+					if ( pass instanceof THREE.MaskPass ) {
+
+						maskActive = true;
+
+					} else if ( pass instanceof THREE.ClearMaskPass ) {
+
+						maskActive = false;
+
+					}
+
+				}
+
+			}
+
+			this.renderer.setRenderTarget( currentRenderTarget );
+
+		}
+
+		reset( renderTarget ) {
+
+			if ( renderTarget === undefined ) {
+
+				const size = this.renderer.getSize( new THREE.Vector2() );
+				this._pixelRatio = this.renderer.getPixelRatio();
+				this._width = size.width;
+				this._height = size.height;
+				renderTarget = this.renderTarget1.clone();
+				renderTarget.setSize( this._width * this._pixelRatio, this._height * this._pixelRatio );
+
+			}
+
+			this.renderTarget1.dispose();
+			this.renderTarget2.dispose();
+			this.renderTarget1 = renderTarget;
+			this.renderTarget2 = renderTarget.clone();
+			this.writeBuffer = this.renderTarget1;
+			this.readBuffer = this.renderTarget2;
+
+		}
+
+		setSize( width, height ) {
+
+			this._width = width;
+			this._height = height;
+			const effectiveWidth = this._width * this._pixelRatio;
+			const effectiveHeight = this._height * this._pixelRatio;
+			this.renderTarget1.setSize( effectiveWidth, effectiveHeight );
+			this.renderTarget2.setSize( effectiveWidth, effectiveHeight );
+
+			for ( let i = 0; i < this.passes.length; i ++ ) {
+
+				this.passes[ i ].setSize( effectiveWidth, effectiveHeight );
+
+			}
+
+		}
+
+		setPixelRatio( pixelRatio ) {
+
+			this._pixelRatio = pixelRatio;
+			this.setSize( this._width, this._height );
+
+		}
+
+	}
+
+	class Pass {
+
+		constructor() {
+
+			// if set to true, the pass is processed by the composer
+			this.enabled = true; // if set to true, the pass indicates to swap read and write buffer after rendering
+
+			this.needsSwap = true; // if set to true, the pass clears its buffer before rendering
+
+			this.clear = false; // if set to true, the result of the pass is rendered to screen. This is set automatically by EffectComposer.
+
+			this.renderToScreen = false;
+
+		}
+
+		setSize( ) {}
+
+		render( ) {
+
+			console.error( 'THREE.Pass: .render() must be implemented in derived pass.' );
+
+		}
+
+	} // Helper for passes that need to fill the viewport with a single quad.
+
+
+	const _camera = new THREE.OrthographicCamera( - 1, 1, 1, - 1, 0, 1 ); // https://github.com/mrdoob/three.js/pull/21358
+
+
+	const _geometry = new THREE.BufferGeometry();
+
+	_geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ - 1, 3, 0, - 1, - 1, 0, 3, - 1, 0 ], 3 ) );
+
+	_geometry.setAttribute( 'uv', new THREE.Float32BufferAttribute( [ 0, 2, 0, 0, 2, 0 ], 2 ) );
+
+	class FullScreenQuad {
+
+		constructor( material ) {
+
+			this._mesh = new THREE.Mesh( _geometry, material );
+
+		}
+
+		dispose() {
+
+			this._mesh.geometry.dispose();
+
+		}
+
+		render( renderer ) {
+
+			renderer.render( this._mesh, _camera );
+
+		}
+
+		get material() {
+
+			return this._mesh.material;
+
+		}
+
+		set material( value ) {
+
+			this._mesh.material = value;
+
+		}
+
+	}
+
+	THREE.EffectComposer = EffectComposer;
+	THREE.FullScreenQuad = FullScreenQuad;
+	THREE.Pass = Pass;
+
+} )();
+( function () {
+
+	class RenderPass extends THREE.Pass {
+
+		constructor( scene, camera, overrideMaterial, clearColor, clearAlpha ) {
+
+			super();
+			this.scene = scene;
+			this.camera = camera;
+			this.overrideMaterial = overrideMaterial;
+			this.clearColor = clearColor;
+			this.clearAlpha = clearAlpha !== undefined ? clearAlpha : 0;
+			this.clear = true;
+			this.clearDepth = false;
+			this.needsSwap = false;
+			this._oldClearColor = new THREE.Color();
+
+		}
+
+		render( renderer, writeBuffer, readBuffer
+			/*, deltaTime, maskActive */
+		) {
+
+			const oldAutoClear = renderer.autoClear;
+			renderer.autoClear = false;
+			let oldClearAlpha, oldOverrideMaterial;
+
+			if ( this.overrideMaterial !== undefined ) {
+
+				oldOverrideMaterial = this.scene.overrideMaterial;
+				this.scene.overrideMaterial = this.overrideMaterial;
+
+			}
+
+			if ( this.clearColor ) {
+
+				renderer.getClearColor( this._oldClearColor );
+				oldClearAlpha = renderer.getClearAlpha();
+				renderer.setClearColor( this.clearColor, this.clearAlpha );
+
+			}
+
+			if ( this.clearDepth ) {
+
+				renderer.clearDepth();
+
+			}
+
+			renderer.setRenderTarget( this.renderToScreen ? null : readBuffer ); // TODO: Avoid using autoClear properties, see https://github.com/mrdoob/three.js/pull/15571#issuecomment-465669600
+
+			if ( this.clear ) renderer.clear( renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil );
+			renderer.render( this.scene, this.camera );
+
+			if ( this.clearColor ) {
+
+				renderer.setClearColor( this._oldClearColor, oldClearAlpha );
+
+			}
+
+			if ( this.overrideMaterial !== undefined ) {
+
+				this.scene.overrideMaterial = oldOverrideMaterial;
+
+			}
+
+			renderer.autoClear = oldAutoClear;
+
+		}
+
+	}
+
+	THREE.RenderPass = RenderPass;
+
+} )();
+( function () {
+
+	class ShaderPass extends THREE.Pass {
+
+		constructor( shader, textureID ) {
+
+			super();
+			this.textureID = textureID !== undefined ? textureID : 'tDiffuse';
+
+			if ( shader instanceof THREE.ShaderMaterial ) {
+
+				this.uniforms = shader.uniforms;
+				this.material = shader;
+
+			} else if ( shader ) {
+
+				this.uniforms = THREE.UniformsUtils.clone( shader.uniforms );
+				this.material = new THREE.ShaderMaterial( {
+					defines: Object.assign( {}, shader.defines ),
+					uniforms: this.uniforms,
+					vertexShader: shader.vertexShader,
+					fragmentShader: shader.fragmentShader
+				} );
+
+			}
+
+			this.fsQuad = new THREE.FullScreenQuad( this.material );
+
+		}
+
+		render( renderer, writeBuffer, readBuffer
+			/*, deltaTime, maskActive */
+		) {
+
+			if ( this.uniforms[ this.textureID ] ) {
+
+				this.uniforms[ this.textureID ].value = readBuffer.texture;
+
+			}
+
+			this.fsQuad.material = this.material;
+
+			if ( this.renderToScreen ) {
+
+				renderer.setRenderTarget( null );
+				this.fsQuad.render( renderer );
+
+			} else {
+
+				renderer.setRenderTarget( writeBuffer ); // TODO: Avoid using autoClear properties, see https://github.com/mrdoob/three.js/pull/15571#issuecomment-465669600
+
+				if ( this.clear ) renderer.clear( renderer.autoClearColor, renderer.autoClearDepth, renderer.autoClearStencil );
+				this.fsQuad.render( renderer );
+
+			}
+
+		}
+
+	}
+
+	THREE.ShaderPass = ShaderPass;
+
+} )();
+( function () {
+
+	/**
+ * UnrealBloomPass is inspired by the bloom pass of Unreal Engine. It creates a
+ * mip map chain of bloom textures and blurs them with different radii. Because
+ * of the weighted combination of mips, and because larger blurs are done on
+ * higher mips, this effect provides good quality and performance.
+ *
+ * Reference:
+ * - https://docs.unrealengine.com/latest/INT/Engine/Rendering/PostProcessEffects/Bloom/
+ */
+
+	class UnrealBloomPass extends THREE.Pass {
+
+		constructor( resolution, strength, radius, threshold ) {
+
+			super();
+			this.strength = strength !== undefined ? strength : 1;
+			this.radius = radius;
+			this.threshold = threshold;
+			this.resolution = resolution !== undefined ? new THREE.Vector2( resolution.x, resolution.y ) : new THREE.Vector2( 256, 256 ); // create color only once here, reuse it later inside the render function
+
+			this.clearColor = new THREE.Color( 0, 0, 0 ); // render targets
+
+			const pars = {
+				minFilter: THREE.LinearFilter,
+				magFilter: THREE.LinearFilter,
+				format: THREE.RGBAFormat
+			};
+			this.renderTargetsHorizontal = [];
+			this.renderTargetsVertical = [];
+			this.nMips = 5;
+			let resx = Math.round( this.resolution.x / 2 );
+			let resy = Math.round( this.resolution.y / 2 );
+			this.renderTargetBright = new THREE.WebGLRenderTarget( resx, resy, pars );
+			this.renderTargetBright.texture.name = 'UnrealBloomPass.bright';
+			this.renderTargetBright.texture.generateMipmaps = false;
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				const renderTargetHorizonal = new THREE.WebGLRenderTarget( resx, resy, pars );
+				renderTargetHorizonal.texture.name = 'UnrealBloomPass.h' + i;
+				renderTargetHorizonal.texture.generateMipmaps = false;
+				this.renderTargetsHorizontal.push( renderTargetHorizonal );
+				const renderTargetVertical = new THREE.WebGLRenderTarget( resx, resy, pars );
+				renderTargetVertical.texture.name = 'UnrealBloomPass.v' + i;
+				renderTargetVertical.texture.generateMipmaps = false;
+				this.renderTargetsVertical.push( renderTargetVertical );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			} // luminosity high pass material
+
+
+			if ( THREE.LuminosityHighPassShader === undefined ) console.error( 'THREE.UnrealBloomPass relies on THREE.LuminosityHighPassShader' );
+			const highPassShader = THREE.LuminosityHighPassShader;
+			this.highPassUniforms = THREE.UniformsUtils.clone( highPassShader.uniforms );
+			this.highPassUniforms[ 'luminosityThreshold' ].value = threshold;
+			this.highPassUniforms[ 'smoothWidth' ].value = 0.01;
+			this.materialHighPassFilter = new THREE.ShaderMaterial( {
+				uniforms: this.highPassUniforms,
+				vertexShader: highPassShader.vertexShader,
+				fragmentShader: highPassShader.fragmentShader,
+				defines: {}
+			} ); // Gaussian Blur Materials
+
+			this.separableBlurMaterials = [];
+			const kernelSizeArray = [ 3, 5, 7, 9, 11 ];
+			resx = Math.round( this.resolution.x / 2 );
+			resy = Math.round( this.resolution.y / 2 );
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.separableBlurMaterials.push( this.getSeperableBlurMaterial( kernelSizeArray[ i ] ) );
+				this.separableBlurMaterials[ i ].uniforms[ 'texSize' ].value = new THREE.Vector2( resx, resy );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			} // Composite material
+
+
+			this.compositeMaterial = this.getCompositeMaterial( this.nMips );
+			this.compositeMaterial.uniforms[ 'blurTexture1' ].value = this.renderTargetsVertical[ 0 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture2' ].value = this.renderTargetsVertical[ 1 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture3' ].value = this.renderTargetsVertical[ 2 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture4' ].value = this.renderTargetsVertical[ 3 ].texture;
+			this.compositeMaterial.uniforms[ 'blurTexture5' ].value = this.renderTargetsVertical[ 4 ].texture;
+			this.compositeMaterial.uniforms[ 'bloomStrength' ].value = strength;
+			this.compositeMaterial.uniforms[ 'bloomRadius' ].value = 0.1;
+			this.compositeMaterial.needsUpdate = true;
+			const bloomFactors = [ 1.0, 0.8, 0.6, 0.4, 0.2 ];
+			this.compositeMaterial.uniforms[ 'bloomFactors' ].value = bloomFactors;
+			this.bloomTintColors = [ new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ), new THREE.Vector3( 1, 1, 1 ) ];
+			this.compositeMaterial.uniforms[ 'bloomTintColors' ].value = this.bloomTintColors; // copy material
+
+			if ( THREE.CopyShader === undefined ) {
+
+				console.error( 'THREE.UnrealBloomPass relies on THREE.CopyShader' );
+
+			}
+
+			const copyShader = THREE.CopyShader;
+			this.copyUniforms = THREE.UniformsUtils.clone( copyShader.uniforms );
+			this.copyUniforms[ 'opacity' ].value = 1.0;
+			this.materialCopy = new THREE.ShaderMaterial( {
+				uniforms: this.copyUniforms,
+				vertexShader: copyShader.vertexShader,
+				fragmentShader: copyShader.fragmentShader,
+				blending: THREE.AdditiveBlending,
+				depthTest: false,
+				depthWrite: false,
+				transparent: true
+			} );
+			this.enabled = true;
+			this.needsSwap = false;
+			this._oldClearColor = new THREE.Color();
+			this.oldClearAlpha = 1;
+			this.basic = new THREE.MeshBasicMaterial();
+			this.fsQuad = new THREE.FullScreenQuad( null );
+
+		}
+
+		dispose() {
+
+			for ( let i = 0; i < this.renderTargetsHorizontal.length; i ++ ) {
+
+				this.renderTargetsHorizontal[ i ].dispose();
+
+			}
+
+			for ( let i = 0; i < this.renderTargetsVertical.length; i ++ ) {
+
+				this.renderTargetsVertical[ i ].dispose();
+
+			}
+
+			this.renderTargetBright.dispose();
+
+		}
+
+		setSize( width, height ) {
+
+			let resx = Math.round( width / 2 );
+			let resy = Math.round( height / 2 );
+			this.renderTargetBright.setSize( resx, resy );
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.renderTargetsHorizontal[ i ].setSize( resx, resy );
+				this.renderTargetsVertical[ i ].setSize( resx, resy );
+				this.separableBlurMaterials[ i ].uniforms[ 'texSize' ].value = new THREE.Vector2( resx, resy );
+				resx = Math.round( resx / 2 );
+				resy = Math.round( resy / 2 );
+
+			}
+
+		}
+
+		render( renderer, writeBuffer, readBuffer, deltaTime, maskActive ) {
+
+			renderer.getClearColor( this._oldClearColor );
+			this.oldClearAlpha = renderer.getClearAlpha();
+			const oldAutoClear = renderer.autoClear;
+			renderer.autoClear = false;
+			renderer.setClearColor( this.clearColor, 0 );
+			if ( maskActive ) renderer.state.buffers.stencil.setTest( false ); // Render input to screen
+
+			if ( this.renderToScreen ) {
+
+				this.fsQuad.material = this.basic;
+				this.basic.map = readBuffer.texture;
+				renderer.setRenderTarget( null );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+
+			} // 1. Extract Bright Areas
+
+
+			this.highPassUniforms[ 'tDiffuse' ].value = readBuffer.texture;
+			this.highPassUniforms[ 'luminosityThreshold' ].value = this.threshold;
+			this.fsQuad.material = this.materialHighPassFilter;
+			renderer.setRenderTarget( this.renderTargetBright );
+			renderer.clear();
+			this.fsQuad.render( renderer ); // 2. Blur All the mips progressively
+
+			let inputRenderTarget = this.renderTargetBright;
+
+			for ( let i = 0; i < this.nMips; i ++ ) {
+
+				this.fsQuad.material = this.separableBlurMaterials[ i ];
+				this.separableBlurMaterials[ i ].uniforms[ 'colorTexture' ].value = inputRenderTarget.texture;
+				this.separableBlurMaterials[ i ].uniforms[ 'direction' ].value = UnrealBloomPass.BlurDirectionX;
+				renderer.setRenderTarget( this.renderTargetsHorizontal[ i ] );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+				this.separableBlurMaterials[ i ].uniforms[ 'colorTexture' ].value = this.renderTargetsHorizontal[ i ].texture;
+				this.separableBlurMaterials[ i ].uniforms[ 'direction' ].value = UnrealBloomPass.BlurDirectionY;
+				renderer.setRenderTarget( this.renderTargetsVertical[ i ] );
+				renderer.clear();
+				this.fsQuad.render( renderer );
+				inputRenderTarget = this.renderTargetsVertical[ i ];
+
+			} // Composite All the mips
+
+
+			this.fsQuad.material = this.compositeMaterial;
+			this.compositeMaterial.uniforms[ 'bloomStrength' ].value = this.strength;
+			this.compositeMaterial.uniforms[ 'bloomRadius' ].value = this.radius;
+			this.compositeMaterial.uniforms[ 'bloomTintColors' ].value = this.bloomTintColors;
+			renderer.setRenderTarget( this.renderTargetsHorizontal[ 0 ] );
+			renderer.clear();
+			this.fsQuad.render( renderer ); // Blend it additively over the input texture
+
+			this.fsQuad.material = this.materialCopy;
+			this.copyUniforms[ 'tDiffuse' ].value = this.renderTargetsHorizontal[ 0 ].texture;
+			if ( maskActive ) renderer.state.buffers.stencil.setTest( true );
+
+			if ( this.renderToScreen ) {
+
+				renderer.setRenderTarget( null );
+				this.fsQuad.render( renderer );
+
+			} else {
+
+				renderer.setRenderTarget( readBuffer );
+				this.fsQuad.render( renderer );
+
+			} // Restore renderer settings
+
+
+			renderer.setClearColor( this._oldClearColor, this.oldClearAlpha );
+			renderer.autoClear = oldAutoClear;
+
+		}
+
+		getSeperableBlurMaterial( kernelRadius ) {
+
+			return new THREE.ShaderMaterial( {
+				defines: {
+					'KERNEL_RADIUS': kernelRadius,
+					'SIGMA': kernelRadius
+				},
+				uniforms: {
+					'colorTexture': {
+						value: null
+					},
+					'texSize': {
+						value: new THREE.Vector2( 0.5, 0.5 )
+					},
+					'direction': {
+						value: new THREE.Vector2( 0.5, 0.5 )
+					}
+				},
+				vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+				fragmentShader: `#include <common>
+				varying vec2 vUv;
+				uniform sampler2D colorTexture;
+				uniform vec2 texSize;
+				uniform vec2 direction;
+
+				float gaussianPdf(in float x, in float sigma) {
+					return 0.39894 * exp( -0.5 * x * x/( sigma * sigma))/sigma;
+				}
+				void main() {
+					vec2 invSize = 1.0 / texSize;
+					float fSigma = float(SIGMA);
+					float weightSum = gaussianPdf(0.0, fSigma);
+					vec3 diffuseSum = texture2D( colorTexture, vUv).rgb * weightSum;
+					for( int i = 1; i < KERNEL_RADIUS; i ++ ) {
+						float x = float(i);
+						float w = gaussianPdf(x, fSigma);
+						vec2 uvOffset = direction * invSize * x;
+						vec3 sample1 = texture2D( colorTexture, vUv + uvOffset).rgb;
+						vec3 sample2 = texture2D( colorTexture, vUv - uvOffset).rgb;
+						diffuseSum += (sample1 + sample2) * w;
+						weightSum += 2.0 * w;
+					}
+					gl_FragColor = vec4(diffuseSum/weightSum, 1.0);
+				}`
+			} );
+
+		}
+
+		getCompositeMaterial( nMips ) {
+
+			return new THREE.ShaderMaterial( {
+				defines: {
+					'NUM_MIPS': nMips
+				},
+				uniforms: {
+					'blurTexture1': {
+						value: null
+					},
+					'blurTexture2': {
+						value: null
+					},
+					'blurTexture3': {
+						value: null
+					},
+					'blurTexture4': {
+						value: null
+					},
+					'blurTexture5': {
+						value: null
+					},
+					'dirtTexture': {
+						value: null
+					},
+					'bloomStrength': {
+						value: 1.0
+					},
+					'bloomFactors': {
+						value: null
+					},
+					'bloomTintColors': {
+						value: null
+					},
+					'bloomRadius': {
+						value: 0.0
+					}
+				},
+				vertexShader: `varying vec2 vUv;
+				void main() {
+					vUv = uv;
+					gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+				}`,
+				fragmentShader: `varying vec2 vUv;
+				uniform sampler2D blurTexture1;
+				uniform sampler2D blurTexture2;
+				uniform sampler2D blurTexture3;
+				uniform sampler2D blurTexture4;
+				uniform sampler2D blurTexture5;
+				uniform sampler2D dirtTexture;
+				uniform float bloomStrength;
+				uniform float bloomRadius;
+				uniform float bloomFactors[NUM_MIPS];
+				uniform vec3 bloomTintColors[NUM_MIPS];
+
+				float lerpBloomFactor(const in float factor) {
+					float mirrorFactor = 1.2 - factor;
+					return mix(factor, mirrorFactor, bloomRadius);
+				}
+
+				void main() {
+					gl_FragColor = bloomStrength * ( lerpBloomFactor(bloomFactors[0]) * vec4(bloomTintColors[0], 1.0) * texture2D(blurTexture1, vUv) +
+						lerpBloomFactor(bloomFactors[1]) * vec4(bloomTintColors[1], 1.0) * texture2D(blurTexture2, vUv) +
+						lerpBloomFactor(bloomFactors[2]) * vec4(bloomTintColors[2], 1.0) * texture2D(blurTexture3, vUv) +
+						lerpBloomFactor(bloomFactors[3]) * vec4(bloomTintColors[3], 1.0) * texture2D(blurTexture4, vUv) +
+						lerpBloomFactor(bloomFactors[4]) * vec4(bloomTintColors[4], 1.0) * texture2D(blurTexture5, vUv) );
+				}`
+			} );
+
+		}
+
+	}
+
+	UnrealBloomPass.BlurDirectionX = new THREE.Vector2( 1.0, 0.0 );
+	UnrealBloomPass.BlurDirectionY = new THREE.Vector2( 0.0, 1.0 );
+
+	THREE.UnrealBloomPass = UnrealBloomPass;
+
+} )();
+
+</script>
+<script>
+'use strict';
+/* ===== CALIDAD GRÁFICA (Baja / Media / Alta / Ultra) =====
+   Baja = como antes. Desde Media: brillo de luces (bloom), bordes suaves (FXAA), cielo con dispersión de la luz
+   (atardeceres reales), mar con olas que se mueven de verdad (Gerstner), pintura con barniz (PBR), partículas por
+   placa de video (humo de ruedas, fuego del F-35, estelas, vapor en las puntas de ala), pista mojada que refleja,
+   haces de los faros en la niebla. Alta/Ultra: nubes volumétricas. Aparte: desenfoque de movimiento y calidad
+   automática (baja sola si el juego se traba). Los rayos de sol ya no se ven a través de aviones ni edificios. */
+const QL={lv:window.MOBILE?0:1,blur:false,auto:false,cur:null,names:['Baja','Media','Alta','Ultra'],fps:60,ft:[],autoLv:null,key:'fsky.gfxq'};
+try{Object.assign(QL,JSON.parse(localStorage.getItem(QL.key)||'{}'))}catch(e){}
+const qlSave=()=>{try{localStorage.setItem(QL.key,JSON.stringify({lv:QL.lv,blur:QL.blur,auto:QL.auto}))}catch(e){}};
+const qlEff=()=>QL.auto&&QL.autoLv!=null?Math.min(QL.lv,QL.autoLv):QL.lv;// nivel que se usa ahora
+
+/* ---------- postprocesado ---------- */
+const FXQ={comp:null,rp:null,bloom:null,blur:null,fxaa:null,cloud:null,w:0,h:0,pr:0,prevVP:new THREE.Matrix4(),curVP:new THREE.Matrix4(),invVP:new THREE.Matrix4(),hasPrev:false};
+const MBShader={uniforms:{tDiffuse:{value:null},uInv:{value:new THREE.Matrix4()},uPrev:{value:new THREE.Matrix4()},uAmt:{value:0}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform sampler2D tDiffuse;uniform mat4 uInv,uPrev;uniform float uAmt;varying vec2 vUv;
+ void main(){vec2 ndc=vUv*2.-1.;vec4 d=uInv*vec4(ndc,1.,1.);vec3 dir=normalize(d.xyz/d.w);vec4 p=uPrev*vec4(dir,0.);vec2 pn=p.xy/max(p.w,1e-4);
+  vec2 v=(ndc-pn)*.5*uAmt;float L=length(v);if(L>.02)v*=.02/L;vec4 c=vec4(0.);for(int i=0;i<8;i++){float t=float(i)/7.-.5;c+=texture2D(tDiffuse,vUv+v*t);}gl_FragColor=c/8.;}`};
+function fxBuild(){if(FXQ.comp||!renderer)return;const size=renderer.getDrawingBufferSize(new THREE.Vector2()),w=size.x,h=size.y;
+ const rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});rt.depthTexture=new THREE.DepthTexture(w,h);rt.depthTexture.type=THREE.UnsignedIntType;
+ const C=new THREE.EffectComposer(renderer,rt);C.renderTarget2.depthTexture=new THREE.DepthTexture(w,h);C.renderTarget2.depthTexture.type=THREE.UnsignedIntType;
+ FXQ.rp=new THREE.RenderPass(scene,camera);C.addPass(FXQ.rp);
+ FXQ.cloud=new VolCloudPass();C.addPass(FXQ.cloud);
+ FXQ.bloom=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),.55,.45,.83);C.addPass(FXQ.bloom);
+ FXQ.blur=new THREE.ShaderPass(MBShader);C.addPass(FXQ.blur);
+ FXQ.fxaa=new THREE.ShaderPass(THREE.FXAAShader);C.addPass(FXQ.fxaa);FXQ.comp=C;FXQ.w=0}
+function fxSize(){const s=renderer.getDrawingBufferSize(new THREE.Vector2());if(s.x===FXQ.w&&s.y===FXQ.h)return;FXQ.w=s.x;FXQ.h=s.y;const pr=renderer.getPixelRatio();
+ FXQ.comp.setPixelRatio(1);FXQ.comp.setSize(s.x,s.y);for(const rt of[FXQ.comp.renderTarget1,FXQ.comp.renderTarget2])if(rt.depthTexture){rt.depthTexture.image.width=s.x;rt.depthTexture.image.height=s.y}
+ FXQ.fxaa.uniforms.resolution.value.set(1/s.x,1/s.y);FXQ.cloud.setSize(s.x,s.y)}
+// lo que dibuja la vista principal (lo llama rbRender en main.js)
+function fxRender(scn,cam){const L=qlEff();if(L<1||scn!==scene||!window.THREE||!THREE.EffectComposer){renderer.render(scn,cam);return}
+ try{fxBuild();fxSize();FXQ.rp.scene=scn;FXQ.rp.camera=cam;
+  const night=typeof NIGHTF!=='undefined'?NIGHTF:0;FXQ.bloom.strength=.22+night*.4;FXQ.bloom.threshold=.93-night*.13;FXQ.bloom.radius=.5;
+  // desenfoque de movimiento: sólo por la rotación de la cámara (no en la cabina, que gira con la cámara)
+  const mb=QL.blur&&camMode!==1&&camMode!==6&&running&&!paused;FXQ.blur.enabled=mb;
+  if(mb){const r=new THREE.Matrix4().extractRotation(cam.matrixWorldInverse);FXQ.curVP.multiplyMatrices(cam.projectionMatrix,r);FXQ.invVP.copy(FXQ.curVP).invert();
+   FXQ.blur.uniforms.uInv.value.copy(FXQ.invVP);FXQ.blur.uniforms.uPrev.value.copy(FXQ.hasPrev?FXQ.prevVP:FXQ.curVP);FXQ.blur.uniforms.uAmt.value=.5;FXQ.prevVP.copy(FXQ.curVP);FXQ.hasPrev=true}else FXQ.hasPrev=false;
+  FXQ.cloud.enabled=L>=2&&VC.on;FXQ.cloud.cam=cam;FXQ.comp.render()}catch(e){console.warn('gráficos',e);QL.lv=0;qlSave();qlApply();renderer.render(scn,cam)}}
+
+/* ---------- NUBES VOLUMÉTRICAS (Alta / Ultra) ----------
+   Se dibujan a media resolución con "raymarching": por cada píxel se avanza por la capa de nubes sumando
+   densidad (ruido 3D) y luz del sol; se cortan donde hay algo más cerca (usando la profundidad de la escena). */
+const VC={on:false,base:1100,top:2600,cov:.35,dark:0,wind:new THREE.Vector2(6,2),off:new THREE.Vector2(),storms:[]};
+class VolCloudPass extends THREE.Pass{constructor(){super();this.needsSwap=true;this.rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
+ this.mat=new THREE.ShaderMaterial({uniforms:{tDepth:{value:null},uInvP:{value:new THREE.Matrix4()},uCamW:{value:new THREE.Matrix4()},uCam:{value:new THREE.Vector3()},uFar:{value:150000},uSun:{value:new THREE.Vector3(0,1,0)},
+  uSunC:{value:new THREE.Color(1,1,1)},uAmb:{value:new THREE.Color(.6,.7,.8)},uB:{value:1100},uT:{value:2600},uCov:{value:.35},uDark:{value:0},uOff:{value:new THREE.Vector2()},uTime:{value:0},uSteps:{value:36},
+  uSt:{value:[new THREE.Vector4(),new THREE.Vector4(),new THREE.Vector4(),new THREE.Vector4()]},uNst:{value:0},uFogC:{value:new THREE.Color()},uFogD:{value:.00002}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`precision highp float;uniform sampler2D tDepth;uniform mat4 uInvP,uCamW;uniform vec3 uCam,uSun,uSunC,uAmb,uFogC;uniform float uFar,uB,uT,uCov,uDark,uTime,uSteps,uFogD;uniform vec2 uOff;uniform vec4 uSt[4];uniform int uNst;varying vec2 vUv;
+  float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+  float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+  float topAt(vec3 p){float t=uT;for(int i=0;i<4;i++){if(i>=uNst)break;float d=length(p.xz-uSt[i].xy);t=max(t,mix(uT,uSt[i].w,smoothstep(uSt[i].z*1.15,uSt[i].z*.25,d)));}return t;}
+  float dens(vec3 p){float T=topAt(p);if(p.y<uB||p.y>T)return 0.;float hf=(p.y-uB)/max(T-uB,1.);float shape=smoothstep(0.,.12,hf)*smoothstep(1.,.62,hf);
+   vec3 q=vec3(p.x+uOff.x,p.y*1.4,p.z+uOff.y)*.00042;float n=fbm(q)+.25*n3(q*6.3+uTime*.02);float cov=uCov;
+   for(int i=0;i<4;i++){if(i>=uNst)break;float d=length(p.xz-uSt[i].xy);cov=max(cov,smoothstep(uSt[i].z*1.2,uSt[i].z*.3,d)*.97);}
+   return clamp((n-(1.08-cov))*3.2,0.,1.)*shape;}
+  float lin(float d){return exp2(d*log2(uFar+1.))-1.;}
+  void main(){float d=texture2D(tDepth,vUv).x;vec4 vp=uInvP*vec4(vUv*2.-1.,1.,1.);vec3 rv=normalize(vp.xyz/vp.w);vec3 rd=normalize((uCamW*vec4(rv,0.)).xyz);
+   float zmax=d>=.9999?1e9:lin(d)/max(-rv.z,1e-3);
+   float tB=(uB-uCam.y)/rd.y,tT=(max(uT,uT+5000.*float(uNst>0))-uCam.y)/rd.y;float t0=min(tB,tT),t1=max(tB,tT);
+   if(abs(rd.y)<1e-4){t0=0.;t1=(uCam.y>uB&&uCam.y<uT)?60000.:-1.;}
+   t0=max(t0,0.);t1=min(min(t1,zmax),t0+22000.);if(t1<=t0){gl_FragColor=vec4(0.);return;}
+   float steps=uSteps,dt=(t1-t0)/steps,jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+   vec3 col=vec3(0.);float tr=1.;float mu=dot(rd,uSun),ph=.6+.9*pow(max(mu,0.),8.);
+   for(int i=0;i<96;i++){if(float(i)>=steps||tr<.03)break;float t=t0+(float(i)+jit)*dt;vec3 p=uCam+rd*t;float s=dens(p);if(s<.004)continue;
+    float sh=0.;for(int k=1;k<=3;k++)sh+=dens(p+uSun*float(k*k)*90.);float light=exp(-sh*1.4)*(1.-exp(-s*2.));
+    vec3 c=mix(uAmb*(.55+.45*(p.y-uB)/max(uT-uB,1.)),uSunC*ph*1.25,light)*(1.-uDark*.65);
+    float a=1.-exp(-s*dt*.0062);float fog=exp(-t*uFogD*.85);col+=tr*a*mix(uFogC,c,fog);tr*=1.-a;}
+   gl_FragColor=vec4(col,1.-tr);}`,depthWrite:false,depthTest:false});
+ this.comp=new THREE.ShaderMaterial({uniforms:{tDiffuse:{value:null},tCloud:{value:null},uTx:{value:new THREE.Vector2(.01,.01)}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform sampler2D tDiffuse,tCloud;uniform vec2 uTx;varying vec2 vUv;void main(){vec4 b=texture2D(tDiffuse,vUv);vec4 c=vec4(0.);float w=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){float k=1./(1.+float(i*i+j*j));c+=texture2D(tCloud,vUv+vec2(float(i),float(j))*uTx*1.2)*k;w+=k;}c/=w;gl_FragColor=vec4(b.rgb*(1.-c.a)+c.rgb,1.);}',depthWrite:false,depthTest:false});
+ this.q1=new THREE.FullScreenQuad(this.mat);this.q2=new THREE.FullScreenQuad(this.comp)}
+ setSize(w,h){const k=qlEff()>=3?.5:.35,W=Math.max(2,Math.round(w*k)),H=Math.max(2,Math.round(h*k));this.rt.setSize(W,H);this.comp.uniforms.uTx.value.set(1/W,1/H)}
+ render(renderer,writeBuffer,readBuffer){const U=this.mat.uniforms,cam=this.cam||camera;U.tDepth.value=readBuffer.depthTexture;U.uInvP.value.copy(cam.projectionMatrixInverse);U.uCamW.value.copy(cam.matrixWorld);
+  cam.getWorldPosition(U.uCam.value);U.uFar.value=cam.far;U.uSun.value.copy(SUNDIR);U.uSunC.value.copy(sun.color).multiplyScalar(Math.min(1.3,sun.intensity*1.1+.15));
+  U.uAmb.value.copy(scene.fog.color).lerp(new THREE.Color(1,1,1),.25);U.uFogC.value.copy(scene.fog.color);U.uFogD.value=scene.fog.density;
+  U.uB.value=VC.base;U.uT.value=VC.top;U.uCov.value=VC.cov;U.uDark.value=VC.dark;U.uOff.value.copy(VC.off);U.uTime.value=performance.now()/1000;U.uSteps.value=qlEff()>=3?60:36;
+  const st=VC.storms;U.uNst.value=Math.min(4,st.length);for(let i=0;i<4;i++){const s=st[i];if(s)U.uSt.value[i].set(s.x,s.z,s.R,s.top);}
+  renderer.setRenderTarget(this.rt);renderer.clear();this.q1.render(renderer);
+  this.comp.uniforms.tDiffuse.value=readBuffer.texture;this.comp.uniforms.tCloud.value=this.rt.texture;renderer.setRenderTarget(this.renderToScreen?null:writeBuffer);this.q2.render(renderer)}}
+// qué nubes hay según el clima
+function vcTick(dt){VC.on=qlEff()>=2;const k=typeof WXL!=='undefined'?WXL.k:'parcial',map={calm:[.06,1300,2000,0],parcial:[.36,1100,2700,0],nublado:[.88,1050,1900,.25],lluvia:[.95,700,3200,.55],viento:[.42,1200,2400,.05],dest:[.42,1100,2900,.1],orig:[.42,1100,2900,.1],rand:[.4,1100,2700,.1]},m=map[k]||map.parcial;
+ VC.cov+=(m[0]-VC.cov)*Math.min(1,dt*.3);VC.base=m[1];VC.top=m[2];VC.dark=m[3];const w=typeof WIND!=='undefined'&&WIND.v?WIND.v:null;VC.off.x+=(w?w.x:4)*dt;VC.off.y+=(w?w.z:1.5)*dt;
+ VC.storms=(typeof STORMS!=='undefined'?STORMS:[]).filter(s=>s&&s.x<1e6).slice(0,4).map(s=>({x:s.x,z:s.z,R:(s.R||6000)*1.1,top:11000}));if(VC.storms.length)VC.dark=Math.max(VC.dark,.35);
+ // las nubes de siempre se apagan cuando están las volumétricas
+ const old=!VC.on;if(typeof NUB!=='undefined'){if(NUB.mat)NUB.mat.visible=old;if(NUB.smat)NUB.smat.visible=old}if(typeof WXL!=='undefined'&&WXL.dmat)WXL.dmat.visible=old;if(typeof CLOUDSPR!=='undefined'&&CLOUDSPR)for(const m of CLOUDSPR)m.visible=old}
+
+/* ---------- CIELO CON DISPERSIÓN DE LA LUZ (Media+) ---------- */
+const SKYQ={mat:null,old:null,zen:new THREE.Color(),hor:new THREE.Color()};
+function skyMat(){if(SKYQ.mat)return SKYQ.mat;SKYQ.mat=new THREE.ShaderMaterial({uniforms:{uSun:{value:new THREE.Vector3(0,1,0)},uZen:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uNight:{value:0},uSi:{value:1}},side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 vD;void main(){vD=normalize((modelMatrix*vec4(position,0.)).xyz);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform vec3 uSun,uZen,uHor;uniform float uNight,uSi;varying vec3 vD;
+ void main(){vec3 d=normalize(vD);float y=max(d.y,0.);float mu=dot(d,normalize(uSun));
+  // Rayleigh: más azul arriba y hacia el lado contrario del sol; el horizonte igual que la niebla (sin cortes)
+  float ray=(1.+mu*mu)*.75;vec3 base=mix(uHor,uZen,pow(y,.42));base*=mix(1.,ray,.35*(1.-uNight));
+  // atardecer: cuanto más bajo el sol, más largo el camino de la luz → naranja y rosa cerca del horizonte, del lado del sol
+  float low=smoothstep(.42,-.04,uSun.y)*step(-.12,uSun.y);vec3 warm=mix(vec3(1.,.42,.16),vec3(1.,.66,.38),clamp(uSun.y*3.,0.,1.));
+  float band=pow(1.-y,5.)*low;base=mix(base,warm,band*pow(max(mu*.5+.5,0.),3.)*.9);base+=vec3(.9,.45,.55)*band*.12*(1.-max(mu,0.));
+  // Mie: el halo brillante alrededor del sol
+  float g=.78,mie=min((1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.004,.18);base+=mix(vec3(1.,.95,.85),warm,low)*mie*uSi*(1.-uNight);
+  if(d.y<0.)base=uHor;gl_FragColor=vec4(base,1.);}`});return SKYQ.mat}
+function skyQApply(){if(typeof sky==='undefined'||!sky)return;const on=qlEff()>=1;if(!SKYQ.old)SKYQ.old=sky.material;sky.material=on?skyMat():SKYQ.old;skySample()}
+function skySample(){if(!SKYQ.mat||typeof sky==='undefined'||!sky)return;const ca=sky.geometry.attributes.color;if(!ca)return;SKYQ.mat.uniforms.uZen.value.setRGB(ca.getX(0),ca.getY(0),ca.getZ(0));SKYQ.mat.uniforms.uHor.value.copy(scene.fog.color);
+ SKYQ.mat.uniforms.uSun.value.copy(SUNDIR);SKYQ.mat.uniforms.uNight.value=typeof NIGHTF!=='undefined'?NIGHTF:0;SKYQ.mat.uniforms.uSi.value=sun.intensity}
+{const _st=setTime;setTime=function(h){const r=_st(h);try{skySample()}catch(e){}return r}}
+
+/* ---------- MAR CON OLAS GERSTNER (Media+) ----------
+   Una malla de agua de 6 km que sigue a la cámara: los vértices suben y bajan (olas que se mueven), más grandes con
+   más viento y más chicas cerca de la costa. Más lejos queda el mar de siempre. */
+const GW={mesh:null,R:3000,N:200,cen:new THREE.Vector2()};
+function gwBuild(){if(GW.mesh||typeof water==='undefined'||!water||!WAT.u)return;const n=qlEff()>=3?256:GW.N,g=new THREE.PlaneGeometry(GW.R*2,GW.R*2,n,n);g.rotateX(-Math.PI/2);
+ if(!GW.orig)GW.orig=water.material.onBeforeCompile;const m=water.material.clone();const base=GW.orig;GW.hole={value:0};
+ m.onBeforeCompile=sh=>{base(sh);sh.uniforms.uGW=GW.hole;sh.uniforms.uGC={value:GW.cen=GW.cen||new THREE.Vector2()};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+uniform float uT,uWave,uWS;uniform vec2 uWdir,uGC;uniform sampler2D uDepth;
+vec3 gerst(vec2 p,float A,out vec3 nrm){vec3 o=vec3(0.);vec3 n=vec3(0.,1.,0.);vec2 d0=normalize(uWdir+vec2(1e-4));
+ for(int k=0;k<4;k++){float fk=float(k);float ang=(fk-1.5)*.38;vec2 d=vec2(d0.x*cos(ang)-d0.y*sin(ang),d0.x*sin(ang)+d0.y*cos(ang));float L=mix(90.,22.,fk/3.)*(.7+.7*uWave),w=6.2832/L,a=A*L*.012/(1.+fk*.5),q=.55/(w*a*4.+1e-3),c=sqrt(9.81/w);
+  float ph=w*dot(d,p)-c*w*uT+fk*1.9;o.xz+=q*a*d*cos(ph);o.y+=a*sin(ph);n.xz-=d*w*a*cos(ph);n.y-=q*w*a*sin(ph);}nrm=normalize(n);return o;}`)
+  .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvec3 gwN;vec3 wpw=(modelMatrix*vec4(position,1.)).xyz;vec2 uvD=wpw.xz/uWS+.5;float depG=texture2D(uDepth,uvD).r;float edge=smoothstep(1.,.82,length(position.xz)/'+GW.R.toFixed(1)+');float ampG=(.12+uWave*.9)*smoothstep(.02,.35,depG)*edge;vec3 gwO=gerst(wpw.xz,ampG,gwN);objectNormal=normalize(mix(vec3(0.,1.,0.),gwN,clamp(ampG*1.5,0.,1.)));')
+  .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=gwO;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec2 uGC;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(length(vWP.xz-uGC)>'+(GW.R*.93).toFixed(1)+')discard;')};
+ m.needsUpdate=true;GW.mesh=new THREE.Mesh(g,m);GW.mesh.frustumCulled=false;GW.mesh.renderOrder=water.renderOrder;scene.add(GW.mesh);
+ // el mar de siempre deja un agujero donde está la malla con olas
+ const wm=water.material,b0=GW.orig;wm.onBeforeCompile=sh=>{b0(sh);sh.uniforms.uGW=GW.hole;sh.uniforms.uGC={value:GW.cen};
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGW;uniform vec2 uGC;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n if(uGW>.5&&length(vWP.xz-uGC)<'+(GW.R*.93).toFixed(1)+')discard;')};wm.needsUpdate=true}
+function gwTick(){const on=qlEff()>=1&&typeof water!=='undefined'&&water&&water.visible!==false;if(on&&!GW.mesh)gwBuild();if(!GW.mesh)return;GW.mesh.visible=on;GW.hole.value=on?1:0;
+ if(on){const s=GW.R*2/GW.N,cp=camera.position,x=Math.round(cp.x/s)*s,z=Math.round(cp.z/s)*s;GW.mesh.position.set(x,water.position.y,z);GW.cen.set(x,z);GW.mesh.visible=cp.y<9000}}
+
+/* ---------- PINTURA PBR: barniz brillante (clearcoat) en los aviones (Media+) ----------
+   Se agrega una segunda capa de brillo sobre la pintura: refleja el cielo según el ángulo (Fresnel) y un brillo
+   del sol fino y fuerte, como un auto recién lavado. Se suma a cualquier efecto que ya tenga el material (alas que se doblan). */
+const PBR={u:{uCC:{value:0},uSkyC:{value:new THREE.Color()},uSunD:{value:new THREE.Vector3()},uSunC:{value:new THREE.Color()}},done:new WeakSet()};
+function pbrMat(m){if(PBR.done.has(m)||!m.isMeshPhongMaterial||m.transparent||m.shininess<8)return;PBR.done.add(m);const inner=m.onBeforeCompile,key0=m.customProgramCacheKey;
+ m.onBeforeCompile=function(sh,r){if(inner&&inner!==THREE.Material.prototype.onBeforeCompile)inner.call(this,sh,r);Object.assign(sh.uniforms,PBR.u);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uCC;uniform vec3 uSkyC,uSunD,uSunC;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+  `if(uCC>0.){vec3 vv=normalize(vViewPosition);float nv=clamp(dot(normal,vv),0.,1.);float fr=.04+.96*pow(1.-nv,5.);vec3 sd=normalize((viewMatrix*vec4(uSunD,0.)).xyz);
+   vec3 rf=reflect(-vv,normal);float sp=pow(max(dot(rf,sd),0.),700.)*8.+pow(max(dot(rf,sd),0.),90.)*.35;float up=clamp((inverseTransformDirection(rf,viewMatrix)).y*.5+.5,0.,1.);
+   outgoingLight=outgoingLight*(1.-fr*.35*uCC)+(uSkyC*mix(.35,1.,up)*fr*.55+uSunC*sp)*uCC;}
+  gl_FragColor = vec4( outgoingLight, diffuseColor.a );`)};
+ m.customProgramCacheKey=function(){return 'pbr_'+(key0?key0.call(this):'')+(inner?String(inner).length:0)};m.needsUpdate=true}
+function pbrPlane(pl){if(!pl)return;const ext=pl.userData.ext||pl;ext.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m&&pbrMat(m))});pl.userData.pbrDone=true}
+function pbrTick(){const on=qlEff()>=1;PBR.u.uCC.value=on?(qlEff()>=2?1:.8):0;if(!on)return;if(typeof plane!=='undefined'&&plane&&!plane.userData.pbrDone)pbrPlane(plane);
+ PBR.u.uSkyC.value.copy(scene.fog.color).lerp(SKYQ.mat?SKYQ.mat.uniforms.uZen.value:scene.fog.color,.5);PBR.u.uSunD.value.copy(SUNDIR);PBR.u.uSunC.value.copy(sun.color).multiplyScalar(SUNDIR.y>0?sun.intensity:0)}
+
+/* ---------- PARTÍCULAS POR PLACA DE VIDEO ----------
+   Un solo sistema con muchas partículas: la placa calcula dónde está cada una (posición inicial + velocidad×tiempo). */
+const GP={pts:null,N:24000,i:0,attr:null};
+function gpBuild(){if(GP.pts)return;const N=GP.N,g=new THREE.BufferGeometry(),p0=new Float32Array(N*3),v=new Float32Array(N*3),tl=new Float32Array(N*4),c=new Float32Array(N*4);
+ for(let i=0;i<N;i++)tl[i*4+1]=-1;g.setAttribute('position',new THREE.BufferAttribute(p0,3));g.setAttribute('vel',new THREE.BufferAttribute(v,3));g.setAttribute('tl',new THREE.BufferAttribute(tl,4));g.setAttribute('col',new THREE.BufferAttribute(c,4));
+ for(const k of['position','vel','tl','col'])g.attributes[k].setUsage(THREE.DynamicDrawUsage);
+ const tc=document.createElement('canvas');tc.width=tc.height=64;const x=tc.getContext('2d'),rg=x.createRadialGradient(32,32,0,32,32,32);rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(.4,'rgba(255,255,255,.55)');rg.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=rg;x.fillRect(0,0,64,64);
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uTex:{value:new THREE.CanvasTexture(tc)},uScale:{value:600}},
+  vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 vel;attribute vec4 tl,col;uniform float uTime,uScale;varying vec4 vC;varying float vAdd;
+  void main(){float age=uTime-tl.x,life=tl.y;if(life<=0.||age<0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vC=vec4(0.);return;}float k=age/life;
+   float drag=tl.w>=2.?1.:0.;vec3 vv=vel*(drag>0.?(1.-exp(-age*1.6))/1.6/max(age,1e-3):1.);vec3 p=position+vv*age;if(tl.w<2.)p.y+=age*age*(tl.w==1.?-1.5:.35);
+   vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;float sz=tl.z*(1.+k*(tl.w>=2.?3.5:1.2));gl_PointSize=clamp(sz*uScale/max(-mv.z,1.),0.,512.);
+   vC=vec4(col.rgb,col.a*(1.-k)*smoothstep(0.,.08,k));vAdd=tl.w==1.?1.:0.;
+#include <logdepthbuf_vertex>
+}`,
+  fragmentShader:'#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform sampler2D uTex;varying vec4 vC;varying float vAdd;void main(){\n#include <logdepthbuf_fragment>\nvec4 t=texture2D(uTex,gl_PointCoord);gl_FragColor=vec4(vC.rgb,vC.a*t.a);if(gl_FragColor.a<.004)discard;}'});
+ GP.pts=new THREE.Points(g,m);GP.pts.frustumCulled=false;GP.pts.renderOrder=12;scene.add(GP.pts);
+}
+// tipo: 0 humo que sube, 1 fuego/chispa, 2 estela (se frena y se queda), 3 vapor fino
+function gpEmit(x,y,z,vx,vy,vz,life,size,r,g,b,a,type){if(!GP.pts)return;const i=GP.i=(GP.i+1)%GP.N,G=GP.pts.geometry.attributes,t=GP.pts.material.uniforms.uTime.value;
+ G.position.setXYZ(i,x,y,z);G.vel.setXYZ(i,vx,vy,vz);G.tl.setXYZW(i,t,life,size,type);G.col.setXYZW(i,r,g,b,a);GP.dirty=true;GP.lo=Math.min(GP.lo??i,i);GP.hi=Math.max(GP.hi??i,i)}
+function gpFlush(){if(!GP.dirty)return;const G=GP.pts.geometry.attributes,lo=GP.lo,hi=GP.hi,part=hi-lo<GP.N/2;for(const k of['position','vel','tl','col']){const at=G[k],s=at.itemSize;at.updateRange.offset=part?lo*s:0;at.updateRange.count=part?(hi-lo+1)*s:-1;at.needsUpdate=true}GP.dirty=false;GP.lo=GP.hi=null}
+const GPS={wasG:true,ct:0,vt:0};
+function gpTick(dt){if(qlEff()<1){if(GP.pts)GP.pts.visible=false;return}gpBuild();GP.pts.visible=true;GP.pts.material.uniforms.uTime.value+=dt;GP.pts.material.uniforms.uScale.value=renderer.getDrawingBufferSize(new THREE.Vector2()).y*.6;
+ if(!running||paused||typeof plane==='undefined'||!plane||(typeof SPOT!=='undefined'&&SPOT.on))return gpFlush();
+ const T=ACT||{},k=T.k||1,ft=P.pos.y*3.281,v=P.vel?P.vel.length():0,q=P.q||plane.quaternion,fwd=new THREE.Vector3(0,0,-1).applyQuaternion(q),rgt=new THREE.Vector3(1,0,0).applyQuaternion(q);
+ // humo de las ruedas al tocar la pista
+ if(GPS.wasG===false&&P.onGround&&v>30){const gy=gAt(P.pos.x,P.pos.z)+.4;for(const sd of[-1,1])for(let i=0;i<60;i++){const ox=sd*3.2*k,bx=P.pos.x+rgt.x*ox-fwd.x*2*k,bz=P.pos.z+rgt.z*ox-fwd.z*2*k;gpEmit(bx+(Math.random()-.5)*2,gy,bz+(Math.random()-.5)*2,-fwd.x*v*.25+(Math.random()-.5)*3,1+Math.random()*2,-fwd.z*v*.25+(Math.random()-.5)*3,2.5+Math.random()*2.5,2.2+Math.random()*2,.86,.86,.84,.55,2)}}
+ GPS.wasG=!!P.onGround;
+ // estelas de condensación arriba de 26.000 ft
+ const fans=(plane.userData.P&&plane.userData.P.fans)||P.fans;
+ if(ft>26000&&!P.onGround&&fans&&fans.length&&P.eng&&P.eng.some(e=>e>0)){GPS.ct+=dt;if(GPS.ct>.05){GPS.ct=0;const w=new THREE.Vector3();const seen=new Set();for(const f of fans){f.getWorldPosition(w);const key=Math.round(w.x)+':'+Math.round(w.z);if(seen.has(key))continue;seen.add(key);
+   gpEmit(w.x-fwd.x*12*k,w.y,w.z-fwd.z*12*k,P.vel.x*.9,P.vel.y*.9,P.vel.z*.9,28,3.5*k,1,1,1,.42,2)}}}
+ // vapor en las puntas de ala: con humedad, flaps o maniobras fuertes, lento y bajo
+ const humid=(typeof WXL!=='undefined'&&(WXL.rain>.1||WXL.k==='nublado'||WXL.k==='lluvia'))||(typeof TOD!=='undefined'&&TOD==='dusk');
+ if(!P.onGround&&v>55&&v<130&&ft<12000&&(humid||P.flapT>=2)&&(P.flapT>0||Math.abs(P.pr||0)>.2)){GPS.vt+=dt;if(GPS.vt>.03){GPS.vt=0;const span=37.6*k*(T.spanK||1)*.5;for(const sd of[-1,1]){const x=P.pos.x+rgt.x*sd*span,y=P.pos.y+rgt.y*sd*span,z=P.pos.z+rgt.z*sd*span;gpEmit(x,y,z,P.vel.x*.97,P.vel.y*.97,P.vel.z*.97,1.2,.55*k,1,1,1,.38,3)}}}
+ // F-35: fuego del postquemador con potencia a fondo
+ if(T.key==='f35'&&P.eng&&P.eng[0]>0&&P.thr>.92){plane.updateMatrixWorld(true);const bb=plane.userData.bbR||(plane.userData.bbR=(()=>{const p0=plane.position.clone(),q0=plane.quaternion.clone(),s0=plane.scale.clone();plane.position.set(0,0,0);plane.quaternion.identity();plane.scale.set(1,1,1);plane.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(plane.userData.ext||plane);plane.position.copy(p0);plane.quaternion.copy(q0);plane.scale.copy(s0);plane.updateMatrixWorld(true);return b})());
+  const tail=new THREE.Vector3(0,bb.min.y+(bb.max.y-bb.min.y)*.47,bb.max.z-1.1).applyMatrix4(plane.matrixWorld);for(let i=0;i<10;i++){const s=12+Math.random()*30,h=Math.random();gpEmit(tail.x,tail.y,tail.z,P.vel.x-fwd.x*s+(Math.random()-.5)*2,P.vel.y-fwd.y*s+(Math.random()-.5)*2,P.vel.z-fwd.z*s+(Math.random()-.5)*2,.12+h*.12,1.1+h*.8,1,.45+h*.4,.15+h*.2,.9,1)}
+  for(let i=0;i<3;i++)gpEmit(tail.x,tail.y,tail.z,P.vel.x-fwd.x*60,P.vel.y-fwd.y*60,P.vel.z-fwd.z*60,.07,.7,.55,.7,1,.8,1)}
+ gpFlush()}
+
+/* ---------- PISTA MOJADA: refleja el sol y los faros cuando llueve (Media+) ---------- */
+const WET={mats:null,k:0};
+function wetMats(){if(WET.mats)return WET.mats;WET.mats=[];for(const r of RWY)if(r.grp)r.grp.traverse(o=>{if(!o.isMesh||!o.material)return;const m=o.material;if((m.isMeshPhongMaterial||m.isMeshLambertMaterial)&&m.map&&o.position.y<1.5&&!WET.mats.some(x=>x.m===m))WET.mats.push({m,c:m.color.clone(),sh:m.shininess,sp:m.specular?m.specular.clone():null})});return WET.mats}
+function wetTick(dt){const rain=qlEff()>=1&&typeof WXL!=='undefined'?Math.max(WXL.rain||0,WXL.k==='lluvia'?.8:0,(typeof STORMS!=='undefined'&&STORMS.some(s=>s.ap&&s.x<1e6))?.6:0):0;WET.k+=(rain-WET.k)*Math.min(1,dt*.15);if(WET.k<.01&&!WET.on)return;WET.on=WET.k>.01;
+ for(const w of wetMats()){const m=w.m;m.color.copy(w.c).multiplyScalar(1-WET.k*.32);if(m.isMeshPhongMaterial){m.shininess=w.sh+(140-w.sh)*WET.k;m.specular.copy(w.sp).lerp(new THREE.Color(.75,.78,.82),WET.k)}}}
+
+/* ---------- HACES DE LUZ de los faros de aterrizaje en la niebla, la lluvia y de noche ---------- */
+const BEAM={m:null};
+function beamTick(){if(typeof plane==='undefined'||!plane)return;let b=plane.userData.beam;
+ if(!b){const g=new THREE.ConeGeometry(28,260,24,1,true);g.translate(0,-130,0);g.rotateX(-Math.PI/2);g.translate(0,0,0);
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uA:{value:0}},
+   vertexShader:'#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vL;varying vec3 vN,vV;void main(){vL=-position.z/260.;vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*mv;\n#include <logdepthbuf_vertex>\n}',
+   fragmentShader:'#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform float uA;varying float vL;varying vec3 vN,vV;void main(){\n#include <logdepthbuf_fragment>\nfloat e=pow(abs(dot(vN,vV)),1.6);gl_FragColor=vec4(vec3(1.,.96,.86)*uA*e*(1.-vL)*(1.-vL),1.);}'});
+  b=new THREE.Mesh(g,m);b.frustumCulled=false;plane.add(b);plane.userData.beam=b;const T=ACT||{},k=T.k||1;b.position.set(0,-(T.GH||3)*.5,-20*k);b.rotation.x=-.06}
+ const dark=typeof NIGHTF!=='undefined'?NIGHTF:0,fog=typeof scene!=='undefined'?Math.min(1,scene.fog.density/6e-5):0,rain=typeof WXL!=='undefined'?(WXL.rain||0):0;
+ const a=qlEff()>=1&&LIGHTS.land&&camMode!==1?clamp(dark*.5+fog*.5+rain*.6,0,1)*.22:0;b.material.uniforms.uA.value=a;b.visible=a>.005}
+
+/* ---------- RAYOS DE SOL: que no se vean a través de aviones, cabina, edificios ni montañas ----------
+   Antes sólo se miraba el terreno en pocos puntos y los rayos se dibujaban encima de todo. Ahora: el terreno se revisa
+   con muchos puntos hasta 60 km, se tira un rayo hacia el sol contra aviones, cabina y edificios cercanos, y los
+   rayos respetan la profundidad (lo que está adelante los tapa). */
+const SUNOCC={rc:new THREE.Raycaster()};
+function sunObjBlock(){const cp=camera.position;SUNOCC.rc.set(cp,SUNDIR);SUNOCC.rc.camera=camera;SUNOCC.rc.far=8000;SUNOCC.rc.near=.05;const L=[];
+ if(typeof plane!=='undefined'&&plane&&plane.visible)L.push(plane);if(typeof CK!=='undefined'&&CK&&CK.g&&CK.g.visible&&CK.g!==plane)L.push(CK.g);
+ if(typeof FLOWS!=='undefined')for(const f of FLOWS)if(f.vis&&f.m&&f.m.visible&&Math.hypot(f.x-cp.x,f.z-cp.z)<4000)L.push(f.m);
+ if(typeof AIP!=='undefined')for(const a of AIP.list)if(a.m&&a.m.visible&&Math.hypot(a.x-cp.x,a.z-cp.z)<4000)L.push(a.m);
+ if(typeof RWY!=='undefined')for(const r of RWY)if(r.grp&&r.grp.visible&&Math.hypot(r.cx-cp.x,r.cz-cp.z)<4500)L.push(r.grp);
+ const hits=SUNOCC.rc.intersectObjects(L,true);for(const h of hits){const o0=h.object;if(o0.isSprite||o0.isPoints||o0.isLine)continue;const m=Array.isArray(o0.material)?o0.material[0]:o0.material;
+  if(m&&((m.transparent&&m.opacity<.75)||m.blending===THREE.AdditiveBlending||m.depthWrite===false))continue;let o=o0,vis=true;while(o){if(!o.visible){vis=false;break}o=o.parent}if(vis)return true}return false}
+function lxSunVisible(){const p=camera.position;if(SUNDIR.y<-.02)return 0;
+ for(let k=1;k<=60;k++){const d=k<20?k*40:800+(k-20)*(k-20)*36,x=p.x+SUNDIR.x*d,y=p.y+SUNDIR.y*d,z=p.z+SUNDIR.z*d;if(hAt(x,z)>y)return 0}
+ try{if(sunObjBlock())return 0}catch(e){}return 1}
+function sunFixTick(){if(typeof LX==='undefined'||!LX.rays)return;const m=LX.rays.material;if(m.depthTest!==true){m.depthTest=true;m.needsUpdate=true;for(const g of LX.ghosts||[])g.renderOrder=999}}
+
+/* ---------- CALIDAD AUTOMÁTICA ---------- */
+function autoQTick(dt){if(!QL.auto||!running||paused)return;QL.ft.push(dt);if(QL.ft.length<90)return;const avg=QL.ft.reduce((a,b)=>a+b,0)/QL.ft.length;QL.ft=[];const fps=1/avg;QL.fps=fps;
+ const cur=qlEff();if(QL.autoLv==null)QL.autoLv=QL.lv;if(fps<28&&cur>0){QL.autoLv=cur-1;qlApply();if(typeof toast==='function')toast('Calidad automática: '+QL.names[qlEff()],1800);QL.cool=8}
+ else if(fps>55&&QL.autoLv<QL.lv&&(QL.cool=(QL.cool||0)-1)<=0){QL.autoLv++;qlApply();QL.cool=6}}
+
+/* ---------- aplicar nivel ---------- */
+function qlApply(){const L=qlEff();if(QL.cur===L)return;QL.cur=L;skyQApply();if(FXQ.comp){FXQ.w=0}
+ if(GW.mesh){scene.remove(GW.mesh);GW.mesh.geometry.dispose();GW.mesh=null;if(typeof water!=='undefined'&&water){water.material.needsUpdate=true}}
+ if(renderer&&!window.MOBILE)renderer.toneMappingExposure=1}
+function qlTick(dt){if(QL.cur!==qlEff())qlApply();try{if(SKYQ.mat&&sky.material===SKYQ.mat)skySample();gwTick();vcTick(dt);gpTick(dt);wetTick(dt);beamTick();sunFixTick();autoQTick(dt);pbrTick()}catch(e){if(!QL.err){QL.err=1;console.warn('calidad gráfica',e)}}}
+{const _gt=gfxTick;gfxTick=function(dt){_gt(dt);qlTick(dt)}}
+
+/* ---------- menú de Ajustes ---------- */
+function qlUI(){const box=document.getElementById('gfxbox');if(!box||document.getElementById('qlbox'))return;const d=document.createElement('div');d.id='qlbox';d.style.cssText='margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid rgba(255,255,255,.12)';
+ d.innerHTML=`<b style="color:#55c6f7">Calidad gráfica</b><div style="font-size:12px;color:#8fa3b8;margin:2px 0 8px">Media: brillos, cielo real, mar con olas, partículas y pintura brillante. Alta/Ultra: además nubes volumétricas (piden una buena placa de video).</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap">${QL.names.map((n,i)=>`<button data-ql="${i}" style="${i===QL.lv?'background:#2f80ed;border-color:#2f80ed':''}">${n}</button>`).join('')}</div>
+ <label style="display:flex;gap:8px;align-items:center;margin:8px 0 4px;cursor:pointer"><input type="checkbox" id="qlblur" ${QL.blur?'checked':''}> Desenfoque de movimiento</label>
+ <label style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer"><input type="checkbox" id="qlauto" ${QL.auto?'checked':''}> Calidad automática (baja sola si se traba)</label>
+ <label style="display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer"><input type="checkbox" id="qlcin" ${typeof CIN==='undefined'||CIN.on?'checked':''}> Cámara con inercia (sigue girando un poquito al soltar)</label>`;
+ box.prepend(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-ql]');if(!b)return;QL.lv=+b.dataset.ql;QL.autoLv=null;qlSave();qlApply();d.querySelectorAll('[data-ql]').forEach(x=>x.style.cssText=+x.dataset.ql===QL.lv?'background:#2f80ed;border-color:#2f80ed':'');if(typeof SND!=='undefined'&&SND.click)SND.click()});
+ d.querySelector('#qlblur').onchange=e=>{QL.blur=e.target.checked;qlSave()};d.querySelector('#qlcin').onchange=e=>{if(typeof CIN!=='undefined'){CIN.on=e.target.checked;try{localStorage.setItem('fsky.caminer',CIN.on?'1':'0')}catch(_){}}};d.querySelector('#qlauto').onchange=e=>{QL.auto=e.target.checked;QL.autoLv=null;qlSave();qlApply()}}
+setInterval(qlUI,1000);
+// con nubes volumétricas tapando el cielo, los rayos y destellos del sol se apagan según cuánto cubren
+{const _ls=lightSunTick;lightSunTick=function(dt){_ls(dt);if(!VC.on||!LX.rays)return;const k=clamp(1-VC.cov*.85-(VC.storms.length?.3:0),.05,1);LX.rays.material.opacity*=k;for(const g of LX.ghosts||[])g.material.opacity*=k}}
+
+</script>
+<script>
 'use strict';
 /* origen flotante: lejos del centro del mapa (Estrella del Norte, el extremo sur) las coordenadas son enormes y la placa de video
  pierde precisión (sombras que tapan todo, piezas que tiemblan). Para dibujar corro el mundo para que la cámara quede cerca del 0,0 y después lo devuelvo. */
 const FO={u:{value:new THREE.Vector3()}};
 function rbRender(scn,cam){const cp=cam.position,ox=Math.round(cp.x/2000)*2000,oz=Math.round(cp.z/2000)*2000;
- if(cam.parent||Math.abs(ox)<6000&&Math.abs(oz)<6000){FO.u.value.set(0,0,0);renderer.render(scn,cam);return}
+ if(cam.parent||Math.abs(ox)<6000&&Math.abs(oz)<6000){FO.u.value.set(0,0,0);fxRender(scn,cam);return}
  FO.u.value.set(ox,0,oz);scn.position.set(-ox,0,-oz);cp.x-=ox;cp.z-=oz;cam.updateMatrixWorld();scn.updateMatrixWorld(true);if(typeof flexRB==='function')flexRB();
- renderer.render(scn,cam);
+ fxRender(scn,cam);
  scn.position.set(0,0,0);cp.x+=ox;cp.z+=oz;cam.updateMatrixWorld();scn.updateMatrixWorld(true);if(typeof flexRB==='function')flexRB();FO.u.value.set(0,0,0)}
 /* ===== entrada, cámaras, interfaz, escenarios y bucle principal ===== */
 let camSnap=true,plane,camMode=0,show2D=true,SNAP=null,look={y:0,p:-.1,f:68},orb={y:Math.PI*.8,p:.25,d:75};
@@ -9009,6 +11285,23 @@ function boot(){buildHeights();buildNavDB();initWorld();buildSunny();setupWater(
  window.__sim={P,AIP,PAX,CREW,PLAN,TIME,APD,crewMode,boardingStart,planOpen,setTime,step,inp,start,AP,ROUTE:()=>ROUTE,genRoute,setLaw:v=>law=v,snapshot,apUpdate,seqRoute,warns:()=>warns};
  requestAnimationFrame(frame)}
 setTimeout(boot,30);
+
+</script>
+<script>
+'use strict';
+/* ===== cámara con inercia (como el visor): al soltar el mouse la cámara sigue girando un poquito y frena suave ===== */
+const CIN={on:true,vx:0,vy:0,last:0,lx:0,ly:0,down:false};
+try{const v=localStorage.getItem('fsky.caminer');if(v!==null)CIN.on=v==='1'}catch(e){}
+function cinApply(dx,dy){if(camMode===1||camMode>=4){look.y=clamp(look.y-dx,-3.1,3.1);look.p=clamp(look.p-dy,-1.2,1.3)}else if(camMode===2){orb.y-=dx;orb.p=clamp(orb.p+dy,-.2,1.4)}}
+$('#gl').addEventListener('pointerdown',e=>{CIN.down=true;CIN.vx=CIN.vy=0;CIN.lx=e.clientX;CIN.ly=e.clientY;CIN.last=performance.now()});
+addEventListener('pointermove',e=>{if(!CIN.down)return;const t=performance.now(),dt=Math.max(1,t-CIN.last),dx=(e.clientX-CIN.lx)*.005,dy=(e.clientY-CIN.ly)*.005;
+ // velocidad (rad por segundo), suavizada
+ const k=.35;CIN.vx+=(dx/dt*1000-CIN.vx)*k;CIN.vy+=(dy/dt*1000-CIN.vy)*k;CIN.lx=e.clientX;CIN.ly=e.clientY;CIN.last=t});
+addEventListener('pointerup',()=>{if(!CIN.down)return;CIN.down=false;if(performance.now()-CIN.last>80){CIN.vx=CIN.vy=0}// si ya estaba quieto, no sigue
+ if(!CIN.on||typeof SPOT!=='undefined'&&SPOT.on){CIN.vx=CIN.vy=0}});
+{let t0=performance.now();const loop=t=>{requestAnimationFrame(loop);const dt=Math.min(.05,(t-t0)/1000);t0=t;if(CIN.down||!running)return;
+ const sp=Math.hypot(CIN.vx,CIN.vy);if(sp<.02){CIN.vx=CIN.vy=0;return}
+ const m=Math.min(1.2,sp)/sp;cinApply(CIN.vx*m*dt,CIN.vy*m*dt);const f=Math.exp(-dt*5.5);CIN.vx*=f;CIN.vy*=f};requestAnimationFrame(loop)}
 
 </script>
 <script>
